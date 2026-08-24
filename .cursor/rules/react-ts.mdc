@@ -1,0 +1,23 @@
+---
+description: React 19 + TypeScript — BFF /api, TS estricto, screens, cleanup de efectos
+globs: "**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# React + TypeScript
+
+Al editar el SPA, sigue `.cursor/skills/react-19-practices/SKILL.md`.
+
+- Solo `function` + hooks. TypeScript `strict`; no `any` suelto.
+- Datos solo a `/api/*` (Laravel BFF). Nunca `192.168.*` ni hosts SAP/Nest en el browser.
+- Pantalla = `resources/js/screens/{nombre}/` + `*Screen.tsx`. No importar entre screens; promover a shared al segundo uso.
+- `usePermission(path)` para botones. Syncfusion: licencia `VITE_SYNCFUSION_LICENSE`, locale `es-ES`.
+- `useEffect`: abort fetch, clearInterval, disconnect WS. Heartbeat de sesión ~20 min.
+
+```
+// MAL
+await fetch('http://192.168.10.81:8021/api/...')
+
+// BIEN
+await api.get('/api/users')
+```

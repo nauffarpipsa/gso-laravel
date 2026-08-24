@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Actions;
+
+use App\Auth\AuthAdapterFactory;
+use App\Auth\CanonicalSession;
+use App\Auth\CanonicalSessionStore;
+use App\Auth\Exceptions\AuthUnavailableException;
+use App\Auth\Exceptions\InvalidCredentialsException;
+use App\Auth\LoginContext;
+use App\Auth\MenuSorter;
+use App\Http\Integrations\AuthApiClient;
+use App\Tenancy\CompanyDirectory;
+use App\Tenancy\Tenant;
+use Illuminate\Http\Client\ConnectionException;
+use RuntimeException;
+
+final class LoginAction
+{
+    public function __construct(
+        private readonly Tenant $tenant,
+        private readonly CompanyDirectory $companies,
+        private readonly AuthApiClient $client,
+        private readonly CanonicalSessionStore $store,
+    ) {}
+
+    /**
+     * @param  array{user: string, password: string, company: string, country: string, companyCode: string, applicationId: string, companyId?: string, companyNumber?: string}  $input
+     */
+    public function execute(array $input): CanonicalSession
+    {
+        $tenant = $this->companies->resolve($input['companyId'] ?? null, $this->tenant);
+        $adapter = AuthAdapterFactory::forTenant($tenant);
+        $login = $tenant->login();
+        $domain = (string) ($login['domain'] ?? '');
+
+        if ($tenant->apiCode() === 'PI' && $domain === '') {
+            throw new RuntimeException('LOGIN_DOMAIN no está configurado para esta compañía');
+        }
+
+        $companyNumber = trim((string) ($input['companyNumber'] ?? ''));
+        if ($companyNumber === '') {
+            $companyNumber = (string) ($login['company_number'] ?? '');
+        }
+
+        $context = new LoginContext(
+            user: $input['user'],
+            password: $input['password'],
+            countryCode: $input['country'],
+            company: $input['company'],
+            companyCode: $input['companyCode'],
+            applicationId: (string) $input['applicationId'],
+            domain: $domain,
+            companyNumber: $companyNumber,
+        );
+
+        try {
+            $json = $this->client->login($tenant, $adapter, $context);
+        } catch (ConnectionException $e) {
+            throw new AuthUnavailableException('No fue posible contactar el servicio de autenticación', 0, $e);
+        }
+
+        if (! $adapter->isSuccess($json)) {
+            $message = $adapter->errorMessage($json);
+            throw new InvalidCredentialsException($message !== '' ? $message : 'Credenciales inválidas');
+        }
+
+        $session = $adapter->toCanonical($json, $context);
+        $session = $session->withMenu(MenuSorter::sort($session->menu));
+
+        $this->store->put($session, $tenant->id);
+
+        return $session;
+    }
+}

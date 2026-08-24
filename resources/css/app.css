@@ -1,0 +1,70 @@
+/* Overrides GSO sobre Keen/Bootstrap. No usar Tailwind: su reset rompe el tema. */
+
+@media (max-width: 991.98px) {
+    .bgi-size-cover.bgi-position-center {
+        display: none !important;
+    }
+
+    .company-container {
+        display: none !important;
+    }
+
+    .d-block.d-lg-none.w-100.text-center {
+        padding: 1rem !important;
+    }
+
+    .d-flex.flex-column.flex-lg-row-fluid.w-lg-50.p-10 {
+        padding: 1rem !important;
+    }
+
+    .text-center.mb-11 {
+        margin-bottom: 1.5rem !important;
+    }
+
+    .d-flex.flex-column.flex-lg-row.flex-column-fluid {
+        min-height: auto;
+    }
+}
+
+.company-container {
+    position: relative;
+    height: 100vh;
+    overflow: hidden;
+    width: 100%;
+}
+
+.company-image {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.mobile-company-container {
+    position: relative;
+    height: 120px;
+    overflow: hidden;
+    margin: 0 auto;
+    max-width: 300px;
+}
+
+.mobile-company-image {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.d-flex.flex-lg-row-fluid.w-lg-50.order-2.order-lg-1 {
+    min-height: 100vh;
+}
+
+.d-flex.flex-column.flex-lg-row.flex-column-fluid {
+    min-height: 100vh;
+}

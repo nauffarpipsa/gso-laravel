@@ -1,0 +1,17 @@
+---
+description: Laravel BFF — controllers delgados, Form Requests, Http Integrations, sin Eloquent de negocio
+globs: "**/*.php"
+alwaysApply: false
+---
+
+# Laravel PHP (BFF)
+
+Al editar PHP de `gso-laravel` (canónico: `C:\wamp64\www\laravel\gso-laravel`), sigue `.cursor/skills/laravel-oop-practices/SKILL.md`.
+
+- Controller: valida (Form Request), llama una Action/Integration, devuelve JSON. Sin `curl_*` ni IPs literales.
+- HTTP remoto: `app/Http/Integrations/` + `Http::` con timeout. URLs vía `tenant()->api(...)` / `config/gso-apis.php`, no hardcode.
+- Sin Eloquent de negocio (solicitud, préstamos, SAP). SQLite solo sesión/cache/jobs.
+- Pint + PSR-12 + tipos PHP 8.3. Feature tests con `Http::fake`.
+- Auth: contrato Pipsa (`PipsaAuthAdapter`). `{code}` PI|DW solo en URL de Auth/catálogo.
+
+No aplica a `GSO/**` legado.

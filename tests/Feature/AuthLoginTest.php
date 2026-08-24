@@ -1,0 +1,296 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class AuthLoginTest extends TestCase
+{
+    /**
+     * @return array<string, mixed>
+     */
+    private function pipsaSuccessPayload(): array
+    {
+        return [
+            'statusResult' => true,
+            'dataResult' => [
+                'userName' => 'jperez',
+                'employeeCode' => 'E1',
+                'token' => 'secret-token',
+                'menu' => [
+                    ['label' => 'Opciones', 'items' => []],
+                    ['label' => 'Import/Export', 'items' => []],
+                    ['label' => 'Dashboard', 'items' => []],
+                ],
+                'permissions' => [
+                    [
+                        'permissionId' => 10,
+                        'typeId' => 1,
+                        'path' => '/solicitud',
+                        'active' => true,
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    public function test_bootstrap_returns_pipsa_tenant(): void
+    {
+        $this->getJson('/api/auth/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('data.id', 'pipsa')
+            ->assertJsonPath('data.authContract', 'pipsa')
+            ->assertJsonPath('data.features.solicitud', true)
+            ->assertJsonPath('data.companies.0.id', 'pipsa')
+            ->assertJsonPath('data.companies.1.id', 'nauffar')
+            ->assertJsonPath('data.companies.0.apiCode', 'PI')
+            ->assertJsonPath('data.companies.1.apiCode', 'DW')
+            ->assertJsonPath('data.apiCode', 'PI')
+            ->assertJsonPath('data.companies.0.name', 'Procesadora Indrustrial de Plasticos')
+            ->assertJsonPath('data.companies.1.name', 'Nauffar Germany Doors And Windows');
+    }
+
+    public function test_login_stores_canonical_session_and_hides_token(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $response = $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.session.userName', 'jperez')
+            ->assertJsonPath('data.session.companyNumber', '104')
+            ->assertJsonPath('data.session.menu.0.label', 'Dashboard');
+
+        $this->assertStringNotContainsString('secret-token', $response->getContent());
+
+        Http::assertSent(function ($request) {
+            return $request['userName'] === 'jperez'
+                && $request['domain'] === 'promasa.hn'
+                && $request['countryCode'] === 'HN';
+        });
+
+        $this->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.session.userName', 'jperez')
+            ->assertJsonMissingPath('data.session.token');
+    }
+
+    public function test_login_rejects_invalid_credentials(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response([
+                'statusResult' => false,
+                'messageResult' => 'Usuario o clave incorrectos',
+            ], 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'bad',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertUnauthorized()
+            ->assertJsonPath('message', 'Usuario o clave incorrectos');
+    }
+
+    public function test_me_requires_session(): void
+    {
+        $this->getJson('/api/auth/me')
+            ->assertUnauthorized()
+            ->assertJsonPath('expired', true);
+    }
+
+    public function test_logout_clears_session(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->postJson('/api/auth/logout')->assertOk();
+        $this->getJson('/api/auth/me')->assertUnauthorized();
+    }
+
+    public function test_ping_extends_session(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->postJson('/api/session/ping')
+            ->assertOk()
+            ->assertJsonPath('data.valid', true);
+    }
+
+    public function test_idle_timeout_expires_session(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->travel(1201)->seconds();
+
+        $this->getJson('/api/auth/me')
+            ->assertUnauthorized()
+            ->assertJsonPath('message', 'Sesión expirada por inactividad');
+    }
+
+    public function test_countries_proxies_catalog(): void
+    {
+        Http::fake([
+            '*/Country/GetByCompany' => Http::response([
+                'statusResult' => true,
+                'dataResult' => [['countryCode' => 'HN', 'company' => 'Pipsa']],
+            ], 200),
+        ]);
+
+        $this->getJson('/api/auth/countries')
+            ->assertOk()
+            ->assertJsonPath('statusResult', true)
+            ->assertJsonPath('dataResult.0.countryCode', 'HN');
+    }
+
+    public function test_countries_for_nauffar_uses_shared_dw_catalog(): void
+    {
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '192.168.10.81:8023') && str_contains($request->url(), '/api/DW/Country/GetByCompany')) {
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => [[
+                        'sapCode' => 'NAU',
+                        'countryId' => 'NI',
+                        'typeCompany' => 'DW',
+                        'applicationId' => '2',
+                        'name' => 'Nicaragua',
+                    ]],
+                ], 200);
+            }
+
+            return Http::response(['statusResult' => false], 500);
+        });
+
+        $this->getJson('/api/auth/countries?companyId=nauffar')
+            ->assertOk()
+            ->assertJsonPath('statusResult', true)
+            ->assertJsonPath('dataResult.0.countryId', 'NI');
+    }
+
+    public function test_countries_nauffar_accepts_legacy_envelope_without_pipsa_fields(): void
+    {
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/api/DW/Country/GetByCompany')) {
+                return Http::response([
+                    'isCorrect' => true,
+                    'data' => [
+                        ['countryId' => 'HN', 'name' => 'Honduras'],
+                        ['countryId' => 'NI', 'name' => 'Nicaragua'],
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['statusResult' => false], 500);
+        });
+
+        $this->getJson('/api/auth/countries?companyId=nauffar')
+            ->assertOk()
+            ->assertJsonPath('statusResult', true)
+            ->assertJsonPath('dataResult.0.countryId', 'HN')
+            ->assertJsonPath('dataResult.1.countryId', 'NI');
+    }
+
+    public function test_login_nauffar_uses_pipsa_auth_on_dw_url(): void
+    {
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/api/DW/Auth') && $request->method() === 'POST') {
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => [
+                        'userName' => 'ana',
+                        'employeeCode' => 'E9',
+                        'token' => 'secret-token',
+                        'menu' => [
+                            ['label' => 'Prestamos', 'items' => []],
+                        ],
+                        'permissions' => [
+                            [
+                                'permissionId' => 5,
+                                'typeId' => 1,
+                                'path' => '/prestamos',
+                                'active' => true,
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['statusResult' => false], 500);
+        });
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'ana',
+            'password' => 'secret',
+            'company' => 'DW',
+            'country' => 'NI',
+            'companyCode' => 'NAU',
+            'applicationId' => '0',
+            'companyId' => 'nauffar',
+            'companyNumber' => 'NAU',
+        ])->assertOk()
+            ->assertJsonPath('data.session.userName', 'ana')
+            ->assertJsonPath('data.session.companyNumber', 'NAU')
+            ->assertJsonPath('data.tenant.id', 'nauffar')
+            ->assertJsonPath('data.tenant.apiCode', 'DW')
+            ->assertJsonPath('data.tenant.name', 'Nauffar Germany Doors And Windows');
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/api/DW/Auth')
+                && $request['userName'] === 'ana'
+                && $request['countryCode'] === 'NI'
+                && ($request['domain'] ?? '') === '';
+        });
+    }
+
+    public function test_spa_shell_is_served(): void
+    {
+        $this->get('/')->assertOk()->assertSee('id="root"', false);
+        $this->get('/login')->assertOk();
+    }
+}

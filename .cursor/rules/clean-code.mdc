@@ -1,0 +1,26 @@
+---
+description: Código limpio y ordenado — DRY, YAGNI, una responsabilidad, extraer en vez de pegar
+alwaysApply: true
+---
+
+# Código limpio
+
+Escribe el cambio más pequeño que resuelve el problema. “Optimizado” = menos trabajo inútil (capas de más, duplicados, archivos gigantes), no micro-optimizar bucles.
+
+- **Una responsabilidad** por función/clase. Si el nombre necesita “y”, parte.
+- **Nombres que revelan intención.** Evita `data`, `tmp`, `handle`, `utils` genéricos.
+- **DRY:** extrae al segundo uso real, no al primero.
+- **YAGNI:** no añadas abstracción, flags ni “por si acaso”.
+- **Falla explícito:** no `catch` vacío ni `null` silencioso.
+- **No comentes lo obvio.** Comenta solo invariantes o porqués no evidentes.
+- Prefiere editar el módulo existente antes de crear una carpeta nueva.
+
+```
+// MAL: pegar y silenciar
+try { doThing($x); } catch (\Throwable $e) {}
+
+// BIEN: extraer y fallar con contexto
+$this->thingService->doThing($x);
+```
+
+Detalle de stack: skills `laravel-oop-practices` y `react-19-practices`.
