@@ -29,12 +29,12 @@ final class LoginAction
      */
     public function execute(array $input): CanonicalSession
     {
-        $tenant = $this->companies->resolve($input['companyId'] ?? null, $this->tenant);
+         $tenant = $this->companies->resolve($input['companyId'] ?? null, $this->tenant);
         $adapter = AuthAdapterFactory::forTenant($tenant);
         $login = $tenant->login();
         $domain = (string) ($login['domain'] ?? '');
 
-        if ($tenant->apiCode() === 'PI' && $domain === '') {
+        if ($tenant->apiCode() !== 'DW' && $domain === '') {
             throw new RuntimeException('LOGIN_DOMAIN no está configurado para esta compañía');
         }
 

@@ -28,16 +28,17 @@
                 document.documentElement.setAttribute("data-bs-theme", themeMode);
             }
         </script>
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/js/main.tsx'])
-        @endif
     </head>
     <body>
         <div id="root"></div>
         <script>
             var hostUrl = @json(rtrim(asset('assets'), '/') . '/');
         </script>
+        {{-- Keen debe existir antes del SPA: KTToggle / KTDrawer / KTThemeMode --}}
         <script src="{{ asset('assets/plugins/global/plugins.bundle.js') }}"></script>
         <script src="{{ asset('assets/js/scripts.bundle.js') }}"></script>
+        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+            @vite(['resources/js/main.tsx'])
+        @endif
     </body>
 </html>

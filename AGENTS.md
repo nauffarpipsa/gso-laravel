@@ -19,7 +19,7 @@ Memorias de arquitectura/auth del legado viven también en Engram `CorporativoPi
 
 ## Stack
 
-- Un deploy = `APP_TENANT` (`pipsa` \| `nauffar`). Auth unificado a `CanonicalSession` (contrato Pipsa).
+- Un deploy = `APP_TENANT` (`pipsa` \| `PIMFG` \| `nauffar`). Auth unificado a `CanonicalSession` (contrato Pipsa). Login elige compañía; `{code}` de Auth es `PI`, `PIMFG` o `DW`.
 - URLs en `config/gso-apis.php`. `{code}` (`PI` \| `DW`) solo en Auth/catálogo. El resto es host sin code; alias si la URL es la misma.
 - Websocket de sesiones y módulo de préstamos siguen con host distinto.
 - Laravel no persiste negocio: proxy HTTP a APIs .NET/Nest/SAP.

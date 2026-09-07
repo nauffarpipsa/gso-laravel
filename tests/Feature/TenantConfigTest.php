@@ -59,10 +59,42 @@ class TenantConfigTest extends TestCase
         $this->assertSame('103', (string) ($tenant->login()['company_number'] ?? ''));
     }
 
+    public function test_pimfg_uses_own_auth_code_and_pipsa_hosts(): void
+    {
+        $tenant = Tenant::fromId('pimfg');
+
+        $this->assertSame('PIMFG', $tenant->id);
+        $this->assertSame('pipsa', $tenant->authContract());
+        $this->assertSame('PIMFG', $tenant->apiCode());
+        $this->assertSame('PipsaMFG.png', $tenant->branding()['logo_asset']);
+        $this->assertSame('media/logos/images.svg', $tenant->branding()['menu_logo_asset']);
+        $this->assertSame('http://192.168.10.81:8023/api/PIMFG/Auth', $tenant->api('login'));
+        $this->assertSame('http://192.168.10.81:4002', $tenant->api('websocket'));
+        $this->assertSame('http://192.168.10.81:8030/api/', $tenant->api('prestamos'));
+        $this->assertSame('/CorporativoPipsa/GSO', $tenant->legacyBasePath());
+        $this->assertSame('Pipsa MFG', $tenant->name());
+    }
+
     public function test_unknown_tenant_is_rejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         Tenant::fromId('acme');
+    }
+
+    public function test_empty_app_tenant_throws(): void
+    {
+        config(['tenancy.id' => '']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('APP_TENANT');
+        Tenant::fromEnv();
+    }
+
+    public function test_unknown_api_key_throws(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('no configurada');
+        Tenant::fromId('pipsa')->api('clave_que_no_existe');
     }
 
     public function test_helper_resolves_bound_tenant(): void

@@ -7,8 +7,9 @@ import { useKeenBody } from '../hooks/useKeenBody';
 import { useSessionHeartbeat } from '../hooks/useSessionHeartbeat';
 import { publicAsset } from '../lib/assets';
 import { appBasePath } from '../lib/config';
-import { destroyKeenNode, initKeenShell } from '../lib/keen';
+import { destroyKeenNode, initKeenShell, releaseDesktopSidebarInlineStyles } from '../lib/keen';
 import { countryFlagFile } from '../lib/menuIcons';
+import { clearRecentPages } from '../lib/recentPages';
 import { api } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 
@@ -23,10 +24,23 @@ export function AppLayout({ children }: { children?: ReactNode }) {
     initKeenShell();
     const menuEl = document.getElementById('kt_app_sidebar_menu');
     const drawerEl = document.getElementById('kt_app_sidebar');
+    const toggleEl = document.getElementById('kt_app_sidebar_toggle');
+
+    const onToggleClick = (): void => {
+      // Tras KTToggle escribe data-kt-app-sidebar-minimize, liberar width inline del drawer.
+      window.requestAnimationFrame(() => releaseDesktopSidebarInlineStyles());
+    };
+    toggleEl?.addEventListener('click', onToggleClick);
+
+    const onResize = (): void => releaseDesktopSidebarInlineStyles();
+    window.addEventListener('resize', onResize);
 
     return () => {
+      toggleEl?.removeEventListener('click', onToggleClick);
+      window.removeEventListener('resize', onResize);
       destroyKeenNode('menu', menuEl);
       destroyKeenNode('drawer', drawerEl);
+      destroyKeenNode('toggle', toggleEl);
     };
   }, [session?.menu]);
 
@@ -35,6 +49,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       await api.post('/auth/logout');
     } finally {
       clear();
+      clearRecentPages();
       const base = appBasePath() === '/' ? '' : appBasePath();
       window.location.assign(`${base}/login`);
     }
@@ -57,9 +72,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                 <KeenIcon className="ki-duotone ki-abstract-14 fs-1" paths={2} />
               </div>
             </div>
+            {/* Solo móvil (legado MobileLogo): logo compañía. Desktop usa bandera en sidebar. */}
             <div className="d-flex align-items-center flex-grow-1 flex-lg-grow-0">
               <Link to="/" className="d-lg-none">
-                <img alt="País" src={flag} className="h-30px me-2" />
                 <img alt="Logo" src={menuLogo} className="theme-light-show h-30px" />
                 <img alt="Logo" src={menuLogo} className="theme-dark-show h-30px" />
               </Link>
@@ -78,14 +93,14 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             data-kt-drawer-name="app-sidebar"
             data-kt-drawer-activate="{default: true, lg: false}"
             data-kt-drawer-overlay="true"
-            data-kt-drawer-width="225px"
+            data-kt-drawer-width="265px"
             data-kt-drawer-direction="start"
             data-kt-drawer-toggle="#kt_app_sidebar_mobile_toggle"
           >
+            {/* Solo desktop (legado Logo.html): bandera país + minimize */}
             <div className="app-sidebar-logo px-6" id="kt_app_sidebar_logo">
-              <Link to="/" className="d-flex align-items-center">
-                <img alt="País" src={flag} className="h-30px app-sidebar-logo-default me-2" />
-                <img alt="Compañía" src={menuLogo} className="h-25px app-sidebar-logo-default d-none d-lg-inline" />
+              <Link to="/">
+                <img alt="País" src={flag} className="h-30px app-sidebar-logo-default" />
               </Link>
               <div
                 id="kt_app_sidebar_toggle"

@@ -1,6 +1,6 @@
 import { publicAsset } from '../lib/assets';
 import { useAuthStore } from '../stores/auth';
-import { KeenIcon } from './KeenIcon';
+import { ThemeModeMenu } from './ThemeModeMenu';
 
 type UserNavbarProps = {
   onLogout: () => void;
@@ -12,6 +12,7 @@ export function UserNavbar({ onLogout }: UserNavbarProps) {
 
   return (
     <div className="app-navbar flex-shrink-0">
+      <ThemeModeMenu />
       <div className="app-navbar-item ms-2 ms-1 ms-lg-3" id="kt_header_user_menu_toggle">
         <div
           className="cursor-pointer symbol symbol-35px symbol-md-40px"
@@ -51,11 +52,6 @@ export function UserNavbar({ onLogout }: UserNavbarProps) {
               Cerrar Sesión
             </a>
           </div>
-        </div>
-      </div>
-      <div className="app-navbar-item d-lg-none ms-2 me-n2" title="Show header menu">
-        <div className="btn btn-flex btn-icon btn-active-color-primary w-30px h-30px" id="kt_app_header_menu_toggle">
-          <KeenIcon className="ki-duotone ki-element-4 fs-1" paths={2} />
         </div>
       </div>
     </div>

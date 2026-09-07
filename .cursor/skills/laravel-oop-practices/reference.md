@@ -61,7 +61,7 @@ $this->app->singleton(AuthResponseAdapter::class, PipsaAuthAdapter::class);
 
 ### Open/closed via contracts
 
-Tenant variants are `api_code` (`PI`/`DW`) and feature flags, not a second Auth adapter. Controllers stay closed.
+Tenant variants are `api_code` (`PI`/`PIMFG`/`DW`) and feature flags, not a second Auth adapter. Controllers stay closed.
 
 ## Naming (Laravel conventions)
 
@@ -79,11 +79,12 @@ Routes: plural nouns REST where possible (`/api/solicitudes`, `/api/users`). Map
 
 ## Config and tenancy
 
-- Active deploy: `APP_TENANT=pipsa|nauffar` → `config/tenancy.php` + `config/tenants/{id}.php` (branding/features/`api_code`).
+- Active deploy: `APP_TENANT=pipsa|PIMFG|nauffar` → `config/tenancy.php` + `config/tenants/{id}.php` (branding/features/`api_code`).
 - Shared API URLs: `config/gso-apis.php`. `{code}` = `PI`|`DW` only on Auth/catalog. Same-host keys are aliases (`api`, `prestamos`, `amortizacion`) without code. Websocket and préstamos stay per-company hosts.
 - `.env` overlay (`LOGIN_*`, `GSO_API_*`) applies **only** to the active tenant.
 - Feature flags: `tenant()->feature('solicitud')` — hide modules, do not delete code paths blindly.
 - Prefer `tenant()->api('intercompany')` at call sites (never hardcode IPs).
+- Required tenancy values throw (`RuntimeException` / `InvalidArgumentException`) if missing — no silent `pipsa` / `/GSO` / empty URL. Feature flags may default to off.
 
 ## Validation and authorization
 

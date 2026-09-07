@@ -81,9 +81,6 @@ final class IntercompanyClient
     public function createRequestHeader(array $payload, string $companyNumber): array
     {
         $base = $this->tenant->api('intercompany');
-        if ($base === '') {
-            throw new \RuntimeException('intercompany API no configurada para este tenant');
-        }
 
         $response = Http::baseUrl($base)
             ->acceptJson()
@@ -104,7 +101,7 @@ Bind in `AppServiceProvider` only if you need an interface; otherwise Laravel ca
 
 ## 3. Auth adapter (already in repo)
 
-Both companies use the Pipsa contract (`statusResult` + `dataResult`). `api_code` (`PI`|`DW`) only affects the URL. Inject `PipsaAuthAdapter`; do not add a Nauffar/`isCorrect` adapter.
+All tenants use the Pipsa contract (`statusResult` + `dataResult`). `api_code` (`PI`|`PIMFG`|`DW`) only affects the URL. Inject `PipsaAuthAdapter`; do not add a Nauffar/`isCorrect` adapter.
 
 ```php
 $body = $adapter->requestBody($context);

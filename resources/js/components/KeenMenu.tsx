@@ -1,6 +1,15 @@
-import { NavLink } from 'react-router';
+import { useSyncExternalStore } from 'react';
+import { NavLink, useLocation } from 'react-router';
+import { useEffect } from 'react';
 import { resolveMenuTarget } from '../lib/legacyHref';
 import { rootMenuIcon } from '../lib/menuIcons';
+import {
+  pushRecentPage,
+  readRecentPages,
+  recordMenuTarget,
+  subscribeRecentPages,
+  type RecentPage,
+} from '../lib/recentPages';
 import type { MenuNode } from '../types/auth';
 import { KeenIcon } from './KeenIcon';
 
@@ -46,7 +55,11 @@ function LeafLink({
 
   if (target.kind === 'spa') {
     return (
-      <NavLink to={target.to} className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}>
+      <NavLink
+        to={target.to}
+        className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}
+        onClick={() => recordMenuTarget(item.label, target)}
+      >
         {inner}
       </NavLink>
     );
@@ -54,7 +67,11 @@ function LeafLink({
 
   if (target.kind === 'legacy' || target.kind === 'external') {
     return (
-      <a className="menu-link" href={target.href}>
+      <a
+        className="menu-link"
+        href={target.href}
+        onClick={() => recordMenuTarget(item.label, target)}
+      >
         {inner}
       </a>
     );
@@ -89,17 +106,122 @@ function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; le
   );
 }
 
+function RecentLink({ page }: { page: RecentPage }) {
+  const inner = (
+    <>
+      <span className="menu-bullet">
+        <span className="bullet bullet-dot"></span>
+      </span>
+      <span className="menu-title">{page.titulo}</span>
+    </>
+  );
+
+  if (page.kind === 'spa') {
+    return (
+      <NavLink to={page.url} className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}>
+        {inner}
+      </NavLink>
+    );
+  }
+
+  return (
+    <a className="menu-link" href={page.url}>
+      {inner}
+    </a>
+  );
+}
+
+function RecientesSection() {
+  const pages = useSyncExternalStore(subscribeRecentPages, readRecentPages, () => []);
+
+  return (
+    <div data-kt-menu-trigger="click" className="menu-item here show menu-accordion">
+      <span className="menu-link">
+        <span className="menu-icon">
+          <KeenIcon className="ki-duotone ki-clock fs-2" paths={2} />
+        </span>
+        <span className="menu-title">Recientes</span>
+        <span className="menu-arrow"></span>
+      </span>
+      <div className="menu-sub menu-sub-accordion show" id="recientes-menu">
+        {pages.length === 0 ? (
+          <div className="menu-item">
+            <div className="menu-content">
+              <span className="menu-title text-muted">No hay páginas recientes</span>
+            </div>
+          </div>
+        ) : (
+          pages.map((page) => (
+            <div className="menu-item" key={`${page.kind}:${page.url}`}>
+              <RecentLink page={page} />
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function findLabelForSpaPath(items: MenuNode[], path: string): string | null {
+  for (const item of items) {
+    const target = resolveMenuTarget(item, '');
+    if (target.kind === 'spa' && target.to === path) {
+      return item.label;
+    }
+    const nested = item.items;
+    if (nested != null && nested.length > 0) {
+      const found = findLabelForSpaPath(nested, path);
+      if (found != null) {
+        return found;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Paridad DynamicMenu.php: Home → Recientes (Top 5) → heading Opciones → menú sesión.
+ */
 export function KeenMenu({ items, legacyBase }: KeenMenuProps) {
+  const location = useLocation();
+
+  useEffect(() => {
+    const path = location.pathname;
+    if (path === '/login') {
+      return;
+    }
+
+    const titulo = path === '/' ? 'Home' : (findLabelForSpaPath(items, path) ?? path);
+    pushRecentPage({ url: path, titulo, kind: 'spa' });
+    // Solo al cambiar de ruta SPA; `items` se lee del render actual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- evitar reescritura si el array menú cambia de referencia
+  }, [location.pathname]);
+
   return (
     <>
       <div className="menu-item">
-        <NavLink to="/" className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')} end>
+        <NavLink
+          to="/"
+          className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}
+          end
+          onClick={() => pushRecentPage({ url: '/', titulo: 'Home', kind: 'spa' })}
+        >
           <span className="menu-icon">
             <KeenIcon className="ki-duotone ki-home fs-2" paths={2} />
           </span>
           <span className="menu-title">Home</span>
         </NavLink>
       </div>
+
+      <RecientesSection />
+
+      <div className="menu-item pt-5">
+        <div className="menu-content">
+          <span className="menu-heading fw-bold text-uppercase fs-7">Opciones</span>
+        </div>
+      </div>
+
       {items.map((item, index) => (
         <Branch key={`0-${index}-${item.label}`} item={item} depth={0} legacyBase={legacyBase} />
       ))}

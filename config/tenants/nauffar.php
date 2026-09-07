@@ -19,7 +19,7 @@ return [
         'menu_logo_asset' => 'media/misc/NauffarLogoLogin.jpg',
     ],
     'login' => [
-        'domain' => '',
+        'domain' => 'promasa.hn',
         'company_number' => '103',
         'legacy_base_path' => '/Corporativo/GSO',
     ],

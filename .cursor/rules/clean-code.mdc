@@ -12,6 +12,7 @@ Escribe el cambio más pequeño que resuelve el problema. “Optimizado” = men
 - **DRY:** extrae al segundo uso real, no al primero.
 - **YAGNI:** no añadas abstracción, flags ni “por si acaso”.
 - **Falla explícito:** no `catch` vacío ni `null` silencioso.
+- **Tenancy:** sin defaults silenciosos (`pipsa`, `/GSO`, URL vacía); `throw` con qué falta en `.env` o `config/tenants/`.
 - **No comentes lo obvio.** Comenta solo invariantes o porqués no evidentes.
 - Prefiere editar el módulo existente antes de crear una carpeta nueva.
 

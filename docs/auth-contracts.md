@@ -1,6 +1,6 @@
 # Contratos Auth GSO
 
-El front Laravel usa **un solo** `CanonicalSession` (modelo Pipsa). Pipsa y Nauffar hablan el mismo JSON Auth (`statusResult` + `dataResult`). El tenant se distingue por **`api_code`** en la URL: `PI` (Pipsa) o `DW` (Nauffar).
+El front Laravel usa **un solo** `CanonicalSession` (modelo Pipsa). Pipsa, Pipsa MFG y Nauffar hablan el mismo JSON Auth (`statusResult` + `dataResult`). El tenant se distingue por **`api_code`** en la URL: `PI` (Pipsa), `PIMFG` (Pipsa MFG) o `DW` (Nauffar).
 
 URLs en [`config/gso-apis.php`](../config/gso-apis.php), no en los perfiles de tenant. Branding/features/login siguen en `config/tenants/{id}.php`.
 
@@ -9,6 +9,7 @@ URLs en [`config/gso-apis.php`](../config/gso-apis.php), no en los perfiles de t
 ## Código de ruta (`api_code`)
 
 - Pipsa → `PI` → `http://192.168.10.81:8023/api/PI/...`
+- Pipsa MFG (`PIMFG`) → `PIMFG` → `http://192.168.10.81:8023/api/PIMFG/...`
 - Nauffar → `DW` → `http://192.168.10.81:8023/api/DW/...`
 
 `Tenant::api('auth')` + `/Country/GetByCompany` produce el catálogo (`/api/PI|DW/...`). `Tenant::api('login')` es `{base}/Auth`.

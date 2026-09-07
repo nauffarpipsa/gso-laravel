@@ -8,6 +8,7 @@ import { companyBrandingFromId } from '../../lib/companyBranding';
 import { hideBootstrapModal, showBootstrapModal } from '../../lib/keen';
 import { useAuthStore } from '../../stores/auth';
 import type { CanonicalSession, CatalogEntry, CompanyOption, TenantPayload } from '../../types/auth';
+import { CompanyHero } from './components/CompanyHero';
 import { labelCountryOptions, normalizeCountryRow, type CountryRow } from './lib/loginCatalog';
 
 const LAST_COMPANY_KEY = 'lastSelectedCompanyId';
@@ -62,7 +63,7 @@ export function LoginScreen() {
   const displayName = selectedCompany?.name ?? fallbackBrand.displayName;
   const heroClass = selectedCompany?.branding.hero_class ?? (companyId === 'nauffar' ? 'nauffar' : 'pipsa');
   const logoAsset = selectedCompany?.branding.logo_asset ?? fallbackBrand.heroAsset;
-  const heroStyle = { backgroundImage: `url(${publicAsset(`media/misc/${logoAsset}`)})` };
+  const heroUrl = publicAsset(`media/misc/${logoAsset}`);
 
   useEffect(() => {
     if (modalText !== '') {
@@ -95,6 +96,13 @@ export function LoginScreen() {
             branding: { title: 'Procesadora Indrustrial de Plasticos', hero_class: 'pipsa', logo_asset: 'Pipsa.jpg' },
           },
           {
+            id: 'PIMFG',
+            name: 'Pipsa MFG',
+            authContract: 'pipsa',
+            apiCode: 'PIMFG',
+            branding: { title: 'Pipsa MFG', hero_class: 'pipsa', logo_asset: 'PipsaMFG.png' },
+          },
+          {
             id: 'nauffar',
             name: 'Nauffar Germany Doors And Windows',
             authContract: 'pipsa',
@@ -112,6 +120,17 @@ export function LoginScreen() {
 
     return () => ac.abort();
   }, []);
+
+  useEffect(() => {
+    for (const company of companies) {
+      const asset = company.branding.logo_asset;
+      if (asset === undefined || asset === '') {
+        continue;
+      }
+      const preload = new Image();
+      preload.src = publicAsset(`media/misc/${asset}`);
+    }
+  }, [companies]);
 
   useEffect(() => {
     if (companyId === '' || companies.length === 0) {
@@ -231,15 +250,19 @@ export function LoginScreen() {
 
       <div className="d-flex flex-column flex-lg-row flex-column-fluid">
         <div className="d-block d-lg-none w-100 text-center order-1">
-          <div className="mobile-company-container">
-            <div className={`mobile-company-image ${heroClass}`} style={heroStyle}></div>
-          </div>
+          {companyId !== '' ? (
+            <CompanyHero variant="mobile" heroClass={heroClass} imageUrl={heroUrl} />
+          ) : (
+            <div className="company-hero company-hero--mobile" />
+          )}
         </div>
 
         <div className="d-none d-lg-flex flex-lg-row-fluid w-lg-50 order-2 order-lg-1">
-          <div className="company-container">
-            <div className={`company-image ${heroClass}`} style={heroStyle}></div>
-          </div>
+          {companyId !== '' ? (
+            <CompanyHero variant="desktop" heroClass={heroClass} imageUrl={heroUrl} />
+          ) : (
+            <div className="company-hero company-hero--desktop" />
+          )}
         </div>
 
         <div className="d-flex flex-column flex-lg-row-fluid w-lg-50 order-3 order-lg-2">
