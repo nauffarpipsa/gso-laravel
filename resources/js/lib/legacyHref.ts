@@ -1,5 +1,6 @@
 import type { MenuNode } from '../types/auth';
 import { normalizeMenuLabel } from './menuIcons';
+import { isRegisteredSpaPath, spaPathByLabel, spaPathByLegacy } from './spaRoutes';
 
 const LABEL_HREF: Record<string, string> = {
   cotizaciones: 'apps/Cotizaciones/Cotizaciones.php',
@@ -29,6 +30,8 @@ const LABEL_HREF: Record<string, string> = {
   'contribucion por producto': 'apps/import_export/contribution_product/index.php',
   'estados de cuenta': 'apps/Creditos/Reportes/report-selector.php?accessName=Estados de Cuenta',
   'configuraciones generales': 'apps/configuraciones/configuracion_general/configuracion_general.php',
+  roles: 'apps/configuraciones/roles/role.php',
+  'listado de roles': 'apps/configuraciones/roles/role.php',
   'sesiones activas': 'admin/sesiones-activas.php',
   anuncios: 'admin/anuncios.php',
   combinaciones: 'apps/Operaciones/Combinaciones/index.php',
@@ -71,6 +74,10 @@ function isSpaPath(value: string): boolean {
     return false;
   }
 
+  if (isRegisteredSpaPath(value)) {
+    return true;
+  }
+
   return !isLegacyAppPath(value);
 }
 
@@ -79,12 +86,21 @@ function asSpaTo(value: string): string {
 }
 
 export function resolveMenuTarget(node: MenuNode, legacyBase: string): MenuTarget {
+  const spaByLabel = spaPathByLabel(node.label);
+  if (spaByLabel) {
+    return { kind: 'spa', to: spaByLabel };
+  }
+
   const router = (node.routerLink ?? node.route ?? '').trim();
   if (router === '/') {
     return { kind: 'spa', to: '/' };
   }
 
   if (router !== '') {
+    const fromLegacyRouter = spaPathByLegacy(router);
+    if (fromLegacyRouter) {
+      return { kind: 'spa', to: fromLegacyRouter };
+    }
     const spaCandidate = asSpaTo(router);
     if (isSpaPath(spaCandidate)) {
       return { kind: 'spa', to: spaCandidate };
@@ -104,12 +120,20 @@ export function resolveMenuTarget(node: MenuNode, legacyBase: string): MenuTarge
     if (legacy.startsWith('http://') || legacy.startsWith('https://')) {
       return { kind: 'external', href: legacy };
     }
+    const fromLegacy = spaPathByLegacy(legacy);
+    if (fromLegacy) {
+      return { kind: 'spa', to: fromLegacy };
+    }
 
     return { kind: 'legacy', href: joinLegacy(legacyBase, legacy) };
   }
 
   const mapped = LABEL_HREF[normalizeMenuLabel(node.label)];
   if (mapped) {
+    const fromMapped = spaPathByLegacy(mapped);
+    if (fromMapped) {
+      return { kind: 'spa', to: fromMapped };
+    }
     return { kind: 'legacy', href: joinLegacy(legacyBase, mapped) };
   }
 
