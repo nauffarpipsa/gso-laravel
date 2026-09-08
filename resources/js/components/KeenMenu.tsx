@@ -46,7 +46,11 @@ function LeafLink({
 
   if (target.kind === 'spa') {
     return (
-      <NavLink to={target.to} className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}>
+      <NavLink
+        to={target.to}
+        className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}
+        end={target.to === '/'}
+      >
         {inner}
       </NavLink>
     );
