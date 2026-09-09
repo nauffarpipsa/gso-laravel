@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { KeenIcon } from '../../components/KeenIcon';
 import { useKeenBody } from '../../hooks/useKeenBody';
 import { api, ensureCsrf } from '../../lib/api';
@@ -9,13 +9,21 @@ import { hideBootstrapModal, showBootstrapModal } from '../../lib/keen';
 import { useAuthStore } from '../../stores/auth';
 import type { CanonicalSession, CatalogEntry, CompanyOption, TenantPayload } from '../../types/auth';
 import { CompanyHero } from './components/CompanyHero';
-import { labelCountryOptions, normalizeCountryRow, type CountryRow } from './lib/loginCatalog';
+import { useLoginCountries } from './hooks/useLoginCountries';
 
 const LAST_COMPANY_KEY = 'lastSelectedCompanyId';
 const LAST_SAP_KEY = 'lastSelectedSapCode';
 
 function optionValue(entry: CatalogEntry): string {
   return entry.sapCode !== '' ? entry.sapCode : entry.countryId;
+}
+
+function loginReturnPath(from: unknown): string {
+  if (typeof from !== 'string' || from === '' || from === '/login') {
+    return '/';
+  }
+
+  return from;
 }
 
 function axiosMessage(error: unknown): string | null {
@@ -29,6 +37,7 @@ function axiosMessage(error: unknown): string | null {
 
 export function LoginScreen() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const setAuth = useAuthStore((s) => s.setAuth);
   const existingSession = useAuthStore((s) => s.session);
@@ -36,8 +45,6 @@ export function LoginScreen() {
 
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState('');
-  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
-  const [sapCode, setSapCode] = useState('');
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -46,14 +53,15 @@ export function LoginScreen() {
     params.get('expirado') === '1' ? 'Tu sesión ha expirado por inactividad. Inicia sesión de nuevo.' : '',
   );
   const [loading, setLoading] = useState(false);
-  const [catalogLoading, setCatalogLoading] = useState(false);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const { countries, sapCode, setSapCode, catalogLoading, catalogError } = useLoginCountries(
+    companyId,
+    companies.length > 0,
+  );
 
   const selectedCompany = useMemo(
     () => companies.find((c) => c.id === companyId) ?? null,
     [companies, companyId],
   );
-  const countries = useMemo(() => labelCountryOptions(catalog), [catalog]);
   const selectedCountry = useMemo(
     () => countries.find((c) => optionValue(c) === sapCode) ?? countries[0] ?? null,
     [countries, sapCode],
@@ -70,6 +78,19 @@ export function LoginScreen() {
       showBootstrapModal('kt_modal_messages');
     }
   }, [modalText]);
+
+  useEffect(() => {
+    if (catalogError !== null) {
+      setModalTitle('Catálogo');
+      setModalText(catalogError);
+      return;
+    }
+
+    if (catalogLoading && modalTitle === 'Catálogo') {
+      hideBootstrapModal('kt_modal_messages');
+      setModalText('');
+    }
+  }, [catalogError, catalogLoading, modalTitle]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -132,55 +153,8 @@ export function LoginScreen() {
     }
   }, [companies]);
 
-  useEffect(() => {
-    if (companyId === '' || companies.length === 0) {
-      return;
-    }
-
-    const ac = new AbortController();
-    setCatalogLoading(true);
-    setCatalogError(null);
-    setCatalog([]);
-    void (async () => {
-      try {
-        const res = await api.get<{ statusResult?: boolean; dataResult?: CountryRow[]; messageResult?: string }>(
-          '/auth/countries',
-          { signal: ac.signal, params: { companyId } },
-        );
-        if (res.data.statusResult === false) {
-          throw new Error(res.data.messageResult ?? 'No se obtuvo el catálogo.');
-        }
-        const rows = Array.isArray(res.data.dataResult) ? res.data.dataResult : [];
-        const entries = rows
-          .map((row) => normalizeCountryRow(row, 'pipsa'))
-          .filter((row): row is CatalogEntry => row !== null);
-        setCatalog(entries);
-        const labeled = labelCountryOptions(entries);
-        const lastSap = window.localStorage.getItem(LAST_SAP_KEY);
-        const initial =
-          labeled.find((e) => e.sapCode === lastSap || e.countryId === lastSap) ?? labeled[0];
-        setSapCode(initial ? optionValue(initial) : '');
-        if (labeled.length === 0) {
-          const msg = 'No hay países configurados para esta compañía.';
-          setCatalogError(msg);
-          setModalTitle('Catálogo');
-          setModalText(msg);
-        }
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : 'No fue posible cargar los países.';
-        setCatalogError(msg);
-        setModalTitle('Catálogo');
-        setModalText(msg);
-      } finally {
-        setCatalogLoading(false);
-      }
-    })();
-
-    return () => ac.abort();
-  }, [companyId, companies]);
-
   if (existingSession !== null) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={loginReturnPath((location.state as { from?: string } | null)?.from)} replace />;
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {

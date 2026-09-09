@@ -26,6 +26,7 @@ Memorias de arquitectura/auth del legado viven también en Engram `CorporativoPi
 - El navegador solo llama `/api/*`. El token del Auth API no se envía al SPA.
 - Idle 20 min (`config/gso.php`), paridad con `validar_sesion.php`.
 - Menú mixto: rutas SPA + enlaces a `tenant.legacyBasePath`.
+- Migración **un módulo por sesión** (rama `dev`): ver `docs/migration.md`. No saturar un chat con el backlog.
 - SPA React: **arquitectura de pantallas** (`resources/js/screens/{nombre}/`). Una carpeta por pantalla; lo privado no se comparte.
 - No publicar a GitHub hasta que lo pidan.
 

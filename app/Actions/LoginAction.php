@@ -9,6 +9,7 @@ use App\Auth\Exceptions\AuthUnavailableException;
 use App\Auth\Exceptions\InvalidCredentialsException;
 use App\Auth\LoginContext;
 use App\Auth\MenuSorter;
+use App\Auth\MenuSpaLinker;
 use App\Http\Integrations\AuthApiClient;
 use App\Tenancy\CompanyDirectory;
 use App\Tenancy\Tenant;
@@ -29,7 +30,7 @@ final class LoginAction
      */
     public function execute(array $input): CanonicalSession
     {
-         $tenant = $this->companies->resolve($input['companyId'] ?? null, $this->tenant);
+        $tenant = $this->companies->resolve($input['companyId'] ?? null, $this->tenant);
         $adapter = AuthAdapterFactory::forTenant($tenant);
         $login = $tenant->login();
         $domain = (string) ($login['domain'] ?? '');
@@ -66,7 +67,8 @@ final class LoginAction
         }
 
         $session = $adapter->toCanonical($json, $context);
-        $session = $session->withMenu(MenuSorter::sort($session->menu));
+        $menu = MenuSpaLinker::apply(MenuSorter::sort($session->menu), $tenant);
+        $session = $session->withMenu($menu);
 
         $this->store->put($session, $tenant->id);
 

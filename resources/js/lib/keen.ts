@@ -29,6 +29,7 @@ declare global {
 }
 
 const LG_UP = '(min-width: 992px)';
+const SIDEBAR_MINIMIZE_ATTR = 'data-kt-app-sidebar-minimize';
 
 /**
  * KTDrawer pone width/transform inline. En desktop eso anula
@@ -50,6 +51,36 @@ export function releaseDesktopSidebarInlineStyles(): void {
   el.classList.remove('drawer', 'drawer-start', 'drawer-on');
 }
 
+export function setSidebarMinimized(minimized: boolean): void {
+  const body = document.body;
+  const toggle = document.getElementById('kt_app_sidebar_toggle');
+  if (minimized) {
+    body.setAttribute(SIDEBAR_MINIMIZE_ATTR, 'on');
+    toggle?.classList.add('active');
+  } else {
+    body.removeAttribute(SIDEBAR_MINIMIZE_ATTR);
+    toggle?.classList.remove('active');
+  }
+  releaseDesktopSidebarInlineStyles();
+}
+
+export function toggleSidebarMinimize(): void {
+  setSidebarMinimized(document.body.getAttribute(SIDEBAR_MINIMIZE_ATTR) !== 'on');
+}
+
+export type ThemeMode = 'light' | 'dark';
+
+export function currentThemeMode(): ThemeMode {
+  const stored = window.KTThemeMode?.getMode() ?? localStorage.getItem('data-bs-theme') ?? 'light';
+  return stored === 'dark' ? 'dark' : 'light';
+}
+
+export function applyThemeMode(mode: ThemeMode): void {
+  window.KTThemeMode?.setMode(mode);
+  document.documentElement.setAttribute('data-bs-theme', mode);
+  localStorage.setItem('data-bs-theme', mode);
+}
+
 /**
  * Re-init Keen widgets after React paints the shell.
  * scripts.bundle.js must load before the Vite SPA (see spa.blade.php).
@@ -60,6 +91,9 @@ export function initKeenShell(): void {
   window.KTScroll?.createInstances();
   window.KTToggle?.createInstances();
   window.KTThemeMode?.init();
+  if (window.KTThemeMode?.getMode() === 'system') {
+    window.KTThemeMode.setMode('light');
+  }
   releaseDesktopSidebarInlineStyles();
 }
 

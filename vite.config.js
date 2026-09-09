@@ -2,7 +2,9 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+    // WAMP sirve en /laravel/gso-laravel/public; sin esto los chunks lazy van a /build/... (404).
+    base: command === 'build' ? './' : '',
     plugins: [
         laravel({
             input: ['resources/js/main.tsx'],
@@ -28,4 +30,4 @@ export default defineConfig({
             ignored: ['**/storage/framework/views/**'],
         },
     },
-});
+}));

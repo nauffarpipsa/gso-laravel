@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
-import { api } from './lib/api';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { api, isRequestCanceled } from './lib/api';
 import { appBasePath } from './lib/config';
 import { AppLayout } from './layouts/AppLayout';
 import { HomeScreen } from './screens/home/HomeScreen';
@@ -8,10 +8,17 @@ import { LoginScreen } from './screens/login/LoginScreen';
 import { useAuthStore } from './stores/auth';
 import type { CanonicalSession, TenantPayload } from './types/auth';
 
+const DocumentosScreen = lazy(async () => {
+  const mod = await import('./screens/documentos/DocumentosScreen');
+
+  return { default: mod.DocumentosScreen };
+});
+
 function GuardedLayout() {
   const session = useAuthStore((s) => s.session);
+  const location = useLocation();
   if (session === null) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
 
   return (
@@ -30,12 +37,21 @@ export function App() {
     api
       .get<{ data: { session: CanonicalSession; tenant: TenantPayload } }>('/auth/me', { signal: ac.signal })
       .then((res) => {
+        if (ac.signal.aborted) {
+          return;
+        }
         setAuth(res.data.data.session, res.data.data.tenant);
       })
-      .catch(() => {
-        /* sin sesión */
+      .catch((error: unknown) => {
+        if (isRequestCanceled(error) || ac.signal.aborted) {
+          return;
+        }
       })
-      .finally(() => setReady(true));
+      .finally(() => {
+        if (!ac.signal.aborted) {
+          setReady(true);
+        }
+      });
 
     return () => ac.abort();
   }, [setAuth]);
@@ -72,6 +88,21 @@ export function App() {
         <Route path="/login" element={<LoginScreen />} />
         <Route element={<GuardedLayout />}>
           <Route path="/" element={<HomeScreen />} />
+          <Route
+            path="/documentos"
+            element={
+              <Suspense
+                fallback={
+                  <div className="d-flex flex-column flex-center py-20">
+                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
+                    <span className="text-muted mt-3">Cargando documentos…</span>
+                  </div>
+                }
+              >
+                <DocumentosScreen />
+              </Suspense>
+            }
+          />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

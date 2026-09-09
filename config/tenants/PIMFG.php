@@ -20,7 +20,7 @@ return [
     ],
     'login' => [
         'domain' => 'promasa.hn',
-        'company_number' => '',
+        'company_number' => '104',
         'legacy_base_path' => '/CorporativoPipsa/GSO',
     ],
     'features' => [

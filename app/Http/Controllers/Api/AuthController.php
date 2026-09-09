@@ -8,7 +8,7 @@ use App\Auth\Exceptions\AuthUnavailableException;
 use App\Auth\Exceptions\InvalidCredentialsException;
 use App\Http\Controllers\Controller;
 use App\Http\Integrations\AuthApiClient;
-use App\Http\Requests\LoginRequest;
+use App\Http\Requests\StoreLoginRequest;
 use App\Tenancy\CompanyDirectory;
 use App\Tenancy\Tenant;
 use Illuminate\Http\Client\ConnectionException;
@@ -64,7 +64,7 @@ final class AuthController extends Controller
         return response()->json($payload);
     }
 
-    public function login(LoginRequest $request): JsonResponse
+    public function login(StoreLoginRequest $request): JsonResponse
     {
         try {
             $session = $this->loginAction->execute($request->credentials());

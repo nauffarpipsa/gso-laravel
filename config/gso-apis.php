@@ -22,7 +22,6 @@ return [
         'auth' => '{base}',
         'api' => env('GSO_API', 'http://192.168.10.81:8023/api'),
         'combinaciones_sap' => 'http://192.168.10.81:8023/api/Combination/',
-        'corporativo_odata' => 'http://192.168.10.81:8023/api/Corporativo',
     ],
 
     /*
@@ -32,7 +31,6 @@ return [
         'pagos_sap' => 'api',
         'intercompany' => 'api',
         'report_viewer' => 'api',
-        'documentos' => 'api',
         'reservas_inv' => 'api',
         'prestamos_sap' => 'prestamos',
         'catalogos_bancos' => 'prestamos',
@@ -59,6 +57,16 @@ return [
             'pipsa' => 'http://192.168.10.81:4008/api/',
             'PIMFG' => 'http://192.168.10.81:4008/api/',
             'nauffar' => 'http://192.168.10.80:4006/api/',
+        ],
+        'documentos' => [
+            'pipsa' => 'http://192.168.10.81:8002',
+            'PIMFG' => 'http://192.168.10.81:8002',
+            'nauffar' => 'http://192.168.10.80:8002',
+        ],
+        'corporativo_odata' => [
+            'pipsa' => 'http://192.168.10.81:3002/Corporativo',
+            'PIMFG' => 'http://192.168.10.81:3002/Corporativo',
+            'nauffar' => 'http://192.168.10.80:3002/Corporativo',
         ],
     ],
 

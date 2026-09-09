@@ -22,7 +22,8 @@ class TenantConfigTest extends TestCase
         $this->assertSame('http://192.168.10.81:8023/api', $tenant->api('api'));
         $this->assertSame($tenant->api('api'), $tenant->api('intercompany'));
         $this->assertSame($tenant->api('api'), $tenant->api('pagos_sap'));
-        $this->assertSame($tenant->api('api'), $tenant->api('documentos'));
+        $this->assertSame('http://192.168.10.81:8002', $tenant->api('documentos'));
+        $this->assertSame('http://192.168.10.81:3002/Corporativo', $tenant->api('corporativo_odata'));
         $this->assertSame('http://192.168.10.81:4002', $tenant->api('websocket'));
         $this->assertSame('http://192.168.10.81:8030/api/', $tenant->api('prestamos'));
         $this->assertSame($tenant->api('prestamos'), $tenant->api('prestamos_sap'));
@@ -49,6 +50,8 @@ class TenantConfigTest extends TestCase
         $this->assertSame('http://192.168.10.81:8023/api/DW', $tenant->api('auth'));
         $this->assertSame('http://192.168.10.81:8023/api', $tenant->api('api'));
         $this->assertSame($tenant->api('api'), $tenant->api('intercompany'));
+        $this->assertSame('http://192.168.10.80:8002', $tenant->api('documentos'));
+        $this->assertSame('http://192.168.10.80:3002/Corporativo', $tenant->api('corporativo_odata'));
         $this->assertSame('http://192.168.10.80:4002', $tenant->api('websocket'));
         $this->assertSame('http://192.168.10.80:8030/api/', $tenant->api('prestamos'));
         $this->assertSame($tenant->api('prestamos'), $tenant->api('prestamos_sap'));

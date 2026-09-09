@@ -23,7 +23,8 @@
                     themeMode = defaultThemeMode;
                 }
                 if (themeMode === "system") {
-                    themeMode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                    themeMode = "light";
+                    try { localStorage.setItem("data-bs-theme", "light"); } catch (e) {}
                 }
                 document.documentElement.setAttribute("data-bs-theme", themeMode);
             }
@@ -38,6 +39,7 @@
         <script src="{{ asset('assets/plugins/global/plugins.bundle.js') }}"></script>
         <script src="{{ asset('assets/js/scripts.bundle.js') }}"></script>
         @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+            @viteReactRefresh
             @vite(['resources/js/main.tsx'])
         @endif
     </body>

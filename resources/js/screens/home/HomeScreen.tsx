@@ -28,9 +28,9 @@ export function HomeScreen() {
             <div className="card-body py-10">
               <h2 className="fw-bold text-gray-900 mb-3">Bienvenido</h2>
               <p className="text-gray-600 fs-6">
-                Hola, {session?.userName}. Usa el menú para abrir los módulos.
+                Hola, <span data-no-translate>{session?.userName}</span>. Usa el menú para abrir los módulos.
               </p>
-              <p className="text-muted fs-7 mb-0">
+              <p className="text-muted fs-7 mb-0" data-no-translate>
                 {session?.company} · {session?.country} · {session?.companyNumber}
               </p>
             </div>

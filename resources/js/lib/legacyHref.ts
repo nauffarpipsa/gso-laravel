@@ -1,6 +1,10 @@
 import type { MenuNode } from '../types/auth';
 import { normalizeMenuLabel } from './menuIcons';
 
+const SPA_LABEL_TO: Record<string, string> = {
+  documentos: '/documentos',
+};
+
 const LABEL_HREF: Record<string, string> = {
   cotizaciones: 'apps/Cotizaciones/Cotizaciones.php',
   clientes: 'authentication/general/maintenance.html',
@@ -10,7 +14,6 @@ const LABEL_HREF: Record<string, string> = {
   depositos: 'authentication/general/maintenance.html',
   'gestion de anulacion': 'authentication/general/maintenance.html',
   'configuracion de rutas': 'authentication/general/maintenance.html',
-  documentos: 'apps/autorizaciones/documentos/documentos.php',
   etiquetas: 'apps/Impresiones/Etiquetas/Etiquetas.php',
   reimpresion: 'apps/Impresiones/Reimpresion/Documentos.php',
   'consumir odata': 'apps/OData/ODatas.php',
@@ -79,6 +82,7 @@ function asSpaTo(value: string): string {
 }
 
 export function resolveMenuTarget(node: MenuNode, legacyBase: string): MenuTarget {
+  const spaMapped = SPA_LABEL_TO[normalizeMenuLabel(node.label)];
   const router = (node.routerLink ?? node.route ?? '').trim();
   if (router === '/') {
     return { kind: 'spa', to: '/' };
@@ -90,13 +94,17 @@ export function resolveMenuTarget(node: MenuNode, legacyBase: string): MenuTarge
       return { kind: 'spa', to: spaCandidate };
     }
     if (isLegacyAppPath(router)) {
-      return { kind: 'legacy', href: joinLegacy(legacyBase, router) };
+      return spaMapped ? { kind: 'spa', to: spaMapped } : { kind: 'legacy', href: joinLegacy(legacyBase, router) };
     }
   }
 
   const path = (node.path ?? '').trim();
   if (path.startsWith('http://') || path.startsWith('https://')) {
     return { kind: 'external', href: path };
+  }
+
+  if (spaMapped) {
+    return { kind: 'spa', to: spaMapped };
   }
 
   const legacy = (node.legacyPath ?? node.href ?? path).trim();

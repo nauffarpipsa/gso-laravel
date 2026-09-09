@@ -134,7 +134,7 @@ class AuthLoginTest extends TestCase
         $this->getJson('/api/auth/me')->assertUnauthorized();
     }
 
-    public function test_ping_extends_session(): void
+    public function test_ping_reports_session_without_extending_idle(): void
     {
         Http::fake([
             '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
@@ -148,6 +148,44 @@ class AuthLoginTest extends TestCase
             'companyCode' => 'PIP',
             'applicationId' => '1',
         ])->assertOk();
+
+        $this->travel(600)->seconds();
+
+        $this->postJson('/api/session/ping')
+            ->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.time_elapsed', 600);
+
+        $this->travel(601)->seconds();
+
+        $this->postJson('/api/session/ping')
+            ->assertUnauthorized()
+            ->assertJsonPath('expired', true);
+    }
+
+    public function test_ping_with_touch_extends_idle(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->travel(600)->seconds();
+
+        $this->postJson('/api/session/ping', ['touch' => true])
+            ->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.time_elapsed', 0);
+
+        $this->travel(601)->seconds();
 
         $this->postJson('/api/session/ping')
             ->assertOk()
@@ -174,6 +212,55 @@ class AuthLoginTest extends TestCase
         $this->getJson('/api/auth/me')
             ->assertUnauthorized()
             ->assertJsonPath('message', 'Sesión expirada por inactividad');
+    }
+
+    public function test_session_timeout_preference_shortens_idle(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 1])
+            ->assertOk()
+            ->assertJsonPath('data.idle_seconds', 60);
+
+        $this->postJson('/api/session/ping')
+            ->assertOk()
+            ->assertJsonPath('data.idle_seconds', 60);
+
+        $this->travel(61)->seconds();
+
+        $this->postJson('/api/session/ping')
+            ->assertUnauthorized()
+            ->assertJsonPath('expired', true);
+    }
+
+    public function test_session_timeout_rejects_out_of_range(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 61])->assertUnprocessable();
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 0])->assertUnprocessable();
     }
 
     public function test_countries_proxies_catalog(): void
