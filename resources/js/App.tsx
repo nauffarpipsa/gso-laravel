@@ -5,6 +5,8 @@ import { appBasePath } from './lib/config';
 import { AppLayout } from './layouts/AppLayout';
 import { HomeScreen } from './screens/home/HomeScreen';
 import { LoginScreen } from './screens/login/LoginScreen';
+import { RoleFormScreen } from './screens/roles/RoleFormScreen';
+import { RolesScreen } from './screens/roles/RolesScreen';
 import { useAuthStore } from './stores/auth';
 import type { CanonicalSession, TenantPayload } from './types/auth';
 
@@ -103,6 +105,9 @@ export function App() {
               </Suspense>
             }
           />
+          <Route path="/roles" element={<RolesScreen />} />
+          <Route path="/roles/nuevo" element={<RoleFormScreen />} />
+          <Route path="/roles/:roleId" element={<RoleFormScreen />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
