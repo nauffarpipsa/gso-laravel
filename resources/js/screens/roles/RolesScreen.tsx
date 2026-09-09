@@ -5,6 +5,7 @@ import {
   GridComponent,
   Inject,
   Page,
+  Search,
   Sort,
 } from '@syncfusion/ej2-react-grids';
 import axios from 'axios';
@@ -14,24 +15,33 @@ import { KeenIcon } from '../../components/KeenIcon';
 import { fetchRoles } from './lib/rolesApi';
 import type { RoleRow } from './types';
 
-function statusTemplate(props: RoleRow): string {
-  return props.active
-    ? '<span class="badge badge-light-success px-4 py-2">Activo</span>'
-    : '<span class="badge badge-light-danger px-4 py-2">Inactivo</span>';
-}
-
-function companyTemplate(props: RoleRow): string {
+function CompanyCell(props: RoleRow) {
   const company = props.companyGroup || '';
-  return company
-    ? `<span class="badge badge-light-info px-3 py-2">${company}</span>`
-    : '<span class="text-muted">—</span>';
+  if (!company) {
+    return <span className="text-muted">—</span>;
+  }
+  return <span className="badge badge-light-info px-3 py-2">{company}</span>;
 }
 
-function actionsTemplate(props: RoleRow): string {
+function StatusCell(props: RoleRow) {
+  if (props.active) {
+    return <span className="badge badge-light-success px-4 py-2">Activo</span>;
+  }
+  return <span className="badge badge-light-danger px-4 py-2">Inactivo</span>;
+}
+
+function ActionsCell(props: RoleRow) {
   const companyGroup = encodeURIComponent(props.companyGroup || '');
-  return `<a href="roles/${props.roleId}?companyGroup=${companyGroup}" class="btn btn-icon btn-light-primary" title="Editar Rol">
-    <i class="ki-duotone ki-pencil fs-4"><span class="path1"></span><span class="path2"></span></i>
-  </a>`;
+  return (
+    <Link
+      to={`/roles/${props.roleId}?companyGroup=${companyGroup}`}
+      className="btn btn-icon btn-light-primary"
+      title="Editar Rol"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <KeenIcon className="ki-duotone ki-pencil fs-4" paths={2} />
+    </Link>
+  );
 }
 
 export function RolesScreen() {
@@ -127,7 +137,6 @@ export function RolesScreen() {
                   allowFiltering
                   filterSettings={{ type: 'Menu' }}
                   pageSettings={{ pageSize: 10, pageSizes: [10, 20, 50, 100] }}
-                  height="100%"
                   recordDoubleClick={(args) => {
                     const row = args.rowData as RoleRow | undefined;
                     if (!row?.roleId) {
@@ -144,14 +153,14 @@ export function RolesScreen() {
                       field="companyGroup"
                       headerText="Compañía"
                       width="180"
-                      template={companyTemplate}
+                      template={CompanyCell}
                     />
                     <ColumnDirective
                       field="active"
                       headerText="Estado"
                       width="120"
                       textAlign="Center"
-                      template={statusTemplate}
+                      template={StatusCell}
                     />
                     <ColumnDirective
                       headerText="Acciones"
@@ -159,10 +168,10 @@ export function RolesScreen() {
                       textAlign="Center"
                       allowFiltering={false}
                       allowSorting={false}
-                      template={actionsTemplate}
+                      template={ActionsCell}
                     />
                   </ColumnsDirective>
-                  <Inject services={[Page, Sort, Filter]} />
+                  <Inject services={[Page, Sort, Filter, Search]} />
                 </GridComponent>
               )}
             </div>
