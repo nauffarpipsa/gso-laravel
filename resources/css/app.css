@@ -113,3 +113,16 @@
 .d-flex.flex-column.flex-lg-row.flex-column-fluid {
     min-height: 100vh;
 }
+
+/* Evita que <button class="menu-link"> herede estilo de botón del navegador/Syncfusion */
+#kt_app_sidebar_menu button.menu-link {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    width: 100%;
+    text-align: inherit;
+    font: inherit;
+    color: inherit;
+    padding: 0.65rem 1rem;
+}

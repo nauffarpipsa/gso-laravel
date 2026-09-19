@@ -1,6 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import { NavLink, useLocation } from 'react-router';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router';
 import { resolveMenuTarget } from '../lib/legacyHref';
 import { rootMenuIcon } from '../lib/menuIcons';
 import {
@@ -10,6 +9,7 @@ import {
   subscribeRecentPages,
   type RecentPage,
 } from '../lib/recentPages';
+import { isRegisteredSpaPath, spaPathByLabel } from '../lib/spaRoutes';
 import type { MenuNode } from '../types/auth';
 import { KeenIcon } from './KeenIcon';
 
@@ -36,6 +36,15 @@ function MenuGlyph({ depth, label }: { depth: number; label: string }) {
   );
 }
 
+function isMigratedSpaLeaf(item: MenuNode): boolean {
+  if (spaPathByLabel(item.label) != null) {
+    return true;
+  }
+
+  const router = (item.routerLink ?? item.route ?? '').trim();
+  return router !== '' && isRegisteredSpaPath(router);
+}
+
 function LeafLink({
   item,
   depth,
@@ -45,7 +54,12 @@ function LeafLink({
   depth: number;
   legacyBase: string;
 }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const target = resolveMenuTarget(item, legacyBase);
+  const spaActive =
+    target.kind === 'spa' &&
+    (location.pathname === target.to || location.pathname.startsWith(`${target.to}/`));
   const inner = (
     <>
       <MenuGlyph depth={depth} label={item.label} />
@@ -55,13 +69,18 @@ function LeafLink({
 
   if (target.kind === 'spa') {
     return (
-      <NavLink
-        to={target.to}
-        className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}
-        onClick={() => recordMenuTarget(item.label, target)}
+      <a
+        className={spaActive ? 'menu-link active' : 'menu-link'}
+        href={target.to}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          recordMenuTarget(item.label, target);
+          void navigate(target.to);
+        }}
       >
         {inner}
-      </NavLink>
+      </a>
     );
   }
 
@@ -81,6 +100,15 @@ function LeafLink({
 }
 
 function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; legacyBase: string }) {
+  // Módulos migrados: siempre hoja SPA, aunque IAM mande `items`.
+  if (isMigratedSpaLeaf(item)) {
+    return (
+      <div className="menu-item">
+        <LeafLink item={item} depth={depth} legacyBase={legacyBase} />
+      </div>
+    );
+  }
+
   const children = item.items ?? [];
   if (children.length > 0) {
     return (
@@ -92,7 +120,12 @@ function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; le
         </span>
         <div className="menu-sub menu-sub-accordion">
           {children.map((child, index) => (
-            <Branch key={`${depth + 1}-${index}-${child.label}`} item={child} depth={depth + 1} legacyBase={legacyBase} />
+            <Branch
+              key={`${depth + 1}-${index}-${child.label}`}
+              item={child}
+              depth={depth + 1}
+              legacyBase={legacyBase}
+            />
           ))}
         </div>
       </div>
@@ -107,6 +140,11 @@ function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; le
 }
 
 function RecentLink({ page }: { page: RecentPage }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const spaActive =
+    page.kind === 'spa' &&
+    (location.pathname === page.url || location.pathname.startsWith(`${page.url}/`));
   const inner = (
     <>
       <span className="menu-bullet">
@@ -118,9 +156,17 @@ function RecentLink({ page }: { page: RecentPage }) {
 
   if (page.kind === 'spa') {
     return (
-      <NavLink to={page.url} className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}>
+      <a
+        className={spaActive ? 'menu-link active' : 'menu-link'}
+        href={page.url}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void navigate(page.url);
+        }}
+      >
         {inner}
-      </NavLink>
+      </a>
     );
   }
 

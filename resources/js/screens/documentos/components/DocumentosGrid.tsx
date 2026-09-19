@@ -1,13 +1,5 @@
 import '../../../lib/syncfusion';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Page, Sort } from '@syncfusion/ej2-react-grids';
-import '@syncfusion/ej2-base/styles/bootstrap5.css';
-import '@syncfusion/ej2-buttons/styles/bootstrap5.css';
-import '@syncfusion/ej2-calendars/styles/bootstrap5.css';
-import '@syncfusion/ej2-dropdowns/styles/bootstrap5.css';
-import '@syncfusion/ej2-grids/styles/bootstrap5.css';
-import '@syncfusion/ej2-inputs/styles/bootstrap5.css';
-import '@syncfusion/ej2-navigations/styles/bootstrap5.css';
-import '@syncfusion/ej2-popups/styles/bootstrap5.css';
 import { KeenIcon } from '../../../components/KeenIcon';
 import { documentoStatus, formatDateEs } from '../lib/documentoStatus';
 import type { DocumentoRow } from '../lib/types';

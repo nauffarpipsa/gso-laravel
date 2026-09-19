@@ -32,7 +32,7 @@ Referencia PHP: `C:\wamp64\www\CorporativoPipsa\GSO` (Pipsa) o el path de Nauffa
 - Auth unificado (Pipsa / PIMFG / Nauffar), bootstrap, catálogo, idle 20 min
 - Shell Keen, tema, recientes, login con slice de compañía
 - Tenancy fail-fast; `{code}` Auth: `PI` | `PIMFG` | `DW`
-- Menú mixto: SPA `/` + Documentos `/documentos`; el resto aún apunta a `legacyBasePath`
+- Menú mixto: SPA `/` + Documentos `/documentos` + Roles `/roles` + Usuarios `/usuarios` + Homologación Intercompany `/homologacion-intercompany`; el resto aún apunta a `legacyBasePath`
 
 ## Pendiente (una fila por sesión)
 
@@ -41,16 +41,19 @@ Estado: **legado** = enlace PHP. **spa** = ruta React + BFF.
 | Módulo | Flag | PHP / nota | Estado |
 |--------|------|------------|--------|
 | Solicitud intercompany | `solicitud` | `apps/import_export/solicitud/` | legado |
-| Contribución categorías | `contributions` | `apps/import_export/contribution_category/` | legado |
-| Contribución producto | `contributions` | `apps/import_export/contribution_product/` | legado |
+| Contribución categorías | `contributions` | `apps/import_export/contribution_category/` | spa `/contribucion-categorias` |
+| Contribución producto | `contributions` | `apps/import_export/contribution_product/` | spa `/contribucion-producto` |
 | Combinaciones | `operaciones` | `apps/Operaciones/Combinaciones/` | legado |
 | Movimientos inventario | `operaciones` | `apps/Operaciones/movimientos_inventario/` | legado |
 | Préstamos (maestro + reportes) | `prestamos` | host distinto (`gso-apis` préstamos) | legado |
 | Créditos / estados de cuenta | `creditos` | `apps/Creditos/` | legado |
 | Impresiones (etiquetas, reimpresión) | `impresiones` | `apps/Impresiones/` | legado |
 | Autorizaciones / documentos | `autorizaciones` | `apps/autorizaciones/` | spa `/documentos` |
+| Homologación Intercompany | — | `apps/import_export/intercompany_homologation/` (CompanyCodeMapping) | spa `/homologacion-intercompany` |
+| Homologación de Afiliadas | — | `apps/import_export/affiliate_homologation/` (ItemHomologation) | spa `/homologacion-afiliadas` |
 | OData | `odata` | `apps/OData/` | legado |
-| Configuraciones | `configuraciones` | `apps/configuraciones/` | legado |
+| Configuraciones | `configuraciones` | `apps/configuraciones/` — Usuarios spa `/usuarios`; Roles spa `/roles`; resto legado | parcial |
+| Usuarios | `configuraciones` | `apps/configuraciones/users/` | spa `/usuarios` |
 | Sesiones activas / anuncios | `admin_sesiones` | `admin/` + websocket propio | legado |
 | Cotizaciones y ventas | — | varios; varios van a `maintenance.html` | legado |
 | Requisas | `requisas` | off en Pipsa | no aplica aún |

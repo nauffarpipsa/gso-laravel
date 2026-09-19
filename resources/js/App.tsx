@@ -7,6 +7,8 @@ import { HomeScreen } from './screens/home/HomeScreen';
 import { LoginScreen } from './screens/login/LoginScreen';
 import { RoleFormScreen } from './screens/roles/RoleFormScreen';
 import { RolesScreen } from './screens/roles/RolesScreen';
+import { UsuarioFormScreen } from './screens/usuarios/UsuarioFormScreen';
+import { UsuariosScreen } from './screens/usuarios/UsuariosScreen';
 import { useAuthStore } from './stores/auth';
 import type { CanonicalSession, TenantPayload } from './types/auth';
 
@@ -14,6 +16,30 @@ const DocumentosScreen = lazy(async () => {
   const mod = await import('./screens/documentos/DocumentosScreen');
 
   return { default: mod.DocumentosScreen };
+});
+
+const HomologacionIntercompanyScreen = lazy(async () => {
+  const mod = await import('./screens/homologacion-intercompany/HomologacionIntercompanyScreen');
+
+  return { default: mod.HomologacionIntercompanyScreen };
+});
+
+const ContribucionProductoScreen = lazy(async () => {
+  const mod = await import('./screens/contribucion-producto/ContribucionProductoScreen');
+
+  return { default: mod.ContribucionProductoScreen };
+});
+
+const ContribucionCategoriasScreen = lazy(async () => {
+  const mod = await import('./screens/contribucion-categorias/ContribucionCategoriasScreen');
+
+  return { default: mod.ContribucionCategoriasScreen };
+});
+
+const HomologacionAfiliadasScreen = lazy(async () => {
+  const mod = await import('./screens/homologacion-afiliadas/HomologacionAfiliadasScreen');
+
+  return { default: mod.HomologacionAfiliadasScreen };
 });
 
 function GuardedLayout() {
@@ -108,6 +134,69 @@ export function App() {
           <Route path="/roles" element={<RolesScreen />} />
           <Route path="/roles/nuevo" element={<RoleFormScreen />} />
           <Route path="/roles/:roleId" element={<RoleFormScreen />} />
+          <Route path="/usuarios" element={<UsuariosScreen />} />
+          <Route path="/usuarios/nuevo" element={<UsuarioFormScreen />} />
+          <Route path="/usuarios/:userId" element={<UsuarioFormScreen />} />
+          <Route
+            path="/homologacion-intercompany"
+            element={
+              <Suspense
+                fallback={
+                  <div className="d-flex flex-column flex-center py-20">
+                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
+                    <span className="text-muted mt-3">Cargando homologación…</span>
+                  </div>
+                }
+              >
+                <HomologacionIntercompanyScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/contribucion-producto"
+            element={
+              <Suspense
+                fallback={
+                  <div className="d-flex flex-column flex-center py-20">
+                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
+                    <span className="text-muted mt-3">Cargando contribución…</span>
+                  </div>
+                }
+              >
+                <ContribucionProductoScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/contribucion-categorias"
+            element={
+              <Suspense
+                fallback={
+                  <div className="d-flex flex-column flex-center py-20">
+                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
+                    <span className="text-muted mt-3">Cargando categorías…</span>
+                  </div>
+                }
+              >
+                <ContribucionCategoriasScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/homologacion-afiliadas"
+            element={
+              <Suspense
+                fallback={
+                  <div className="d-flex flex-column flex-center py-20">
+                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
+                    <span className="text-muted mt-3">Cargando afiliadas…</span>
+                  </div>
+                }
+              >
+                <HomologacionAfiliadasScreen />
+              </Suspense>
+            }
+          />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -160,8 +160,9 @@ final class RolePermissionClient
         try {
             $pending = Http::acceptJson()
                 ->asJson()
-                ->timeout(30)
-                ->connectTimeout(10);
+                ->timeout(60)
+                ->connectTimeout(15)
+                ->retry(3, 300, static fn ($exception): bool => $exception instanceof ConnectionException);
 
             $response = match (strtoupper($method)) {
                 'GET' => $pending->get($url),

@@ -1,0 +1,15 @@
+.contribucion-categorias-grid .e-row.row-modified {
+  background-color: rgba(255, 199, 0, 0.12);
+}
+
+.contribucion-categorias-grid .e-row.row-new {
+  background-color: rgba(80, 205, 137, 0.1);
+}
+
+[data-bs-theme='dark'] .contribucion-categorias-grid .e-row.row-modified {
+  background-color: rgba(255, 199, 0, 0.1);
+}
+
+[data-bs-theme='dark'] .contribucion-categorias-grid .e-row.row-new {
+  background-color: rgba(80, 205, 137, 0.12);
+}

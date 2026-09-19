@@ -26,11 +26,19 @@ const LABEL_HREF: Record<string, string> = {
   'detalle de pagos': 'apps/Prestamos/Reportes/DetallePagos.php',
   'solicitud intercompany': 'apps/import_export/solicitud/index.php',
   'contribucion por categorias': 'apps/import_export/contribution_category/index.php',
+  'contribución por categorías': 'apps/import_export/contribution_category/index.php',
   'contribucion por producto': 'apps/import_export/contribution_product/index.php',
+  'contribución por producto': 'apps/import_export/contribution_product/index.php',
+  'homologacion intercompany': 'apps/import_export/intercompany_homologation/index.php',
+  'homologación intercompany': 'apps/import_export/intercompany_homologation/index.php',
+  'homologacion de afiliadas': 'apps/import_export/affiliate_homologation/index.php',
+  'homologación de afiliadas': 'apps/import_export/affiliate_homologation/index.php',
   'estados de cuenta': 'apps/Creditos/Reportes/report-selector.php?accessName=Estados de Cuenta',
   'configuraciones generales': 'apps/configuraciones/configuracion_general/configuracion_general.php',
   roles: 'apps/configuraciones/roles/role.php',
   'listado de roles': 'apps/configuraciones/roles/role.php',
+  usuarios: 'apps/configuraciones/users/usuario.php',
+  'lista de usuarios': 'apps/configuraciones/users/usuario.php',
   'sesiones activas': 'admin/sesiones-activas.php',
   anuncios: 'admin/anuncios.php',
   combinaciones: 'apps/Operaciones/Combinaciones/index.php',
@@ -69,15 +77,12 @@ function isLegacyAppPath(value: string): boolean {
 }
 
 function isSpaPath(value: string): boolean {
-  if (!value.startsWith('/')) {
-    return false;
-  }
-
-  if (isRegisteredSpaPath(value)) {
+  if (value === '/') {
     return true;
   }
 
-  return !isLegacyAppPath(value);
+  // Solo rutas realmente migradas. Un routerLink tipo Angular (`/foo`) no es SPA.
+  return isRegisteredSpaPath(value);
 }
 
 function asSpaTo(value: string): string {

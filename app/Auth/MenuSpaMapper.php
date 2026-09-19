@@ -12,6 +12,17 @@ final class MenuSpaMapper
         'roles' => '/roles',
         'roles y permisos' => '/roles',
         'listado de roles' => '/roles',
+        'lista de usuarios' => '/usuarios',
+        'usuarios' => '/usuarios',
+        'homologacion intercompany' => '/homologacion-intercompany',
+        'homologación intercompany' => '/homologacion-intercompany',
+        'contribucion por producto' => '/contribucion-producto',
+        'contribución por producto' => '/contribucion-producto',
+        'contribucion por categorias' => '/contribucion-categorias',
+        'contribución por categorías' => '/contribucion-categorias',
+        'contribucion por categorías' => '/contribucion-categorias',
+        'homologacion de afiliadas' => '/homologacion-afiliadas',
+        'homologación de afiliadas' => '/homologacion-afiliadas',
     ];
 
     /** @var array<string, string> */
@@ -19,6 +30,12 @@ final class MenuSpaMapper
         'apps/configuraciones/roles/role.php' => '/roles',
         'apps/configuraciones/roles/roles.php' => '/roles',
         'apps/configuraciones/roles/role-permission-form.php' => '/roles/nuevo',
+        'apps/configuraciones/users/usuario.php' => '/usuarios',
+        'apps/configuraciones/users/usuario-crear.php' => '/usuarios/nuevo',
+        'apps/import_export/intercompany_homologation/index.php' => '/homologacion-intercompany',
+        'apps/import_export/contribution_product/index.php' => '/contribucion-producto',
+        'apps/import_export/contribution_category/index.php' => '/contribucion-categorias',
+        'apps/import_export/affiliate_homologation/index.php' => '/homologacion-afiliadas',
     ];
 
     /**

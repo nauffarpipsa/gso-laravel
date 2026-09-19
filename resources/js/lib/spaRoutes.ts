@@ -19,6 +19,31 @@ export const SPA_ROUTES: SpaRoute[] = [
       'apps/configuraciones/roles/roles.php',
     ],
   },
+  {
+    path: '/usuarios',
+    labels: ['lista de usuarios', 'usuarios'],
+    legacyPaths: ['apps/configuraciones/users/usuario.php'],
+  },
+  {
+    path: '/homologacion-intercompany',
+    labels: ['homologacion intercompany', 'homologación intercompany'],
+    legacyPaths: ['apps/import_export/intercompany_homologation/index.php'],
+  },
+  {
+    path: '/contribucion-producto',
+    labels: ['contribucion por producto', 'contribución por producto'],
+    legacyPaths: ['apps/import_export/contribution_product/index.php'],
+  },
+  {
+    path: '/contribucion-categorias',
+    labels: ['contribucion por categorias', 'contribución por categorías', 'contribucion por categorías'],
+    legacyPaths: ['apps/import_export/contribution_category/index.php'],
+  },
+  {
+    path: '/homologacion-afiliadas',
+    labels: ['homologacion de afiliadas', 'homologación de afiliadas'],
+    legacyPaths: ['apps/import_export/affiliate_homologation/index.php'],
+  },
 ];
 
 function normalizeLabel(label: string): string {
