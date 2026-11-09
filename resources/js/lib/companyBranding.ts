@@ -20,6 +20,12 @@ const COMPANY_BRANDING: Record<string, CompanyBranding> = {
     heroAsset: 'Pipsa.jpg',
     menuLogoAsset: 'media/logos/images.svg',
   },
+  pimfg: {
+    id: 'PIMFG',
+    displayName: 'Pipsa MFG',
+    heroAsset: 'PipsaMFG.png',
+    menuLogoAsset: 'media/logos/images.svg',
+  },
 };
 
 const DEFAULT_BRANDING: CompanyBranding = {

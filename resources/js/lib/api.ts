@@ -15,3 +15,7 @@ export const api = axios.create({
 export async function ensureCsrf(): Promise<void> {
   await axios.get(`${root}/sanctum/csrf-cookie`, { withCredentials: true });
 }
+
+export function isRequestCanceled(error: unknown): boolean {
+  return axios.isCancel(error) || (axios.isAxiosError(error) && error.code === 'ERR_CANCELED');
+}

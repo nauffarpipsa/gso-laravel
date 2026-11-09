@@ -26,13 +26,12 @@ export function HomeScreen() {
         <div id="kt_app_content_container" className="app-container container-fluid">
           <div className="card card-flush">
             <div className="card-body py-10">
-              <h2 className="fw-bold text-gray-900 mb-3">Sesión canónica</h2>
+              <h2 className="fw-bold text-gray-900 mb-3">Bienvenido</h2>
               <p className="text-gray-600 fs-6">
-                Listo para {session?.userName}. Los módulos se irán migrando al SPA; el menú mezcla rutas nuevas con el
-                GSO legado ({tenant?.legacyBasePath}).
+                Hola, <span data-no-translate>{session?.userName}</span>. Usa el menú para abrir los módulos.
               </p>
-              <p className="text-muted fs-7 mb-0">
-                Compañía {session?.company} · {session?.country} · companyNumber {session?.companyNumber}
+              <p className="text-muted fs-7 mb-0" data-no-translate>
+                {session?.company} · {session?.country} · {session?.companyNumber}
               </p>
             </div>
           </div>

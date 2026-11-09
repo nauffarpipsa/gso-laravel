@@ -43,12 +43,15 @@ class AuthLoginTest extends TestCase
             ->assertJsonPath('data.authContract', 'pipsa')
             ->assertJsonPath('data.features.solicitud', true)
             ->assertJsonPath('data.companies.0.id', 'pipsa')
-            ->assertJsonPath('data.companies.1.id', 'nauffar')
+            ->assertJsonPath('data.companies.1.id', 'PIMFG')
+            ->assertJsonPath('data.companies.2.id', 'nauffar')
             ->assertJsonPath('data.companies.0.apiCode', 'PI')
-            ->assertJsonPath('data.companies.1.apiCode', 'DW')
+            ->assertJsonPath('data.companies.1.apiCode', 'PIMFG')
+            ->assertJsonPath('data.companies.2.apiCode', 'DW')
             ->assertJsonPath('data.apiCode', 'PI')
             ->assertJsonPath('data.companies.0.name', 'Procesadora Indrustrial de Plasticos')
-            ->assertJsonPath('data.companies.1.name', 'Nauffar Germany Doors And Windows');
+            ->assertJsonPath('data.companies.1.name', 'Pipsa MFG')
+            ->assertJsonPath('data.companies.2.name', 'Nauffar Germany Doors And Windows');
     }
 
     public function test_login_stores_canonical_session_and_hides_token(): void
@@ -131,7 +134,7 @@ class AuthLoginTest extends TestCase
         $this->getJson('/api/auth/me')->assertUnauthorized();
     }
 
-    public function test_ping_extends_session(): void
+    public function test_ping_reports_session_without_extending_idle(): void
     {
         Http::fake([
             '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
@@ -145,6 +148,44 @@ class AuthLoginTest extends TestCase
             'companyCode' => 'PIP',
             'applicationId' => '1',
         ])->assertOk();
+
+        $this->travel(600)->seconds();
+
+        $this->postJson('/api/session/ping')
+            ->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.time_elapsed', 600);
+
+        $this->travel(601)->seconds();
+
+        $this->postJson('/api/session/ping')
+            ->assertUnauthorized()
+            ->assertJsonPath('expired', true);
+    }
+
+    public function test_ping_with_touch_extends_idle(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->travel(600)->seconds();
+
+        $this->postJson('/api/session/ping', ['touch' => true])
+            ->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.time_elapsed', 0);
+
+        $this->travel(601)->seconds();
 
         $this->postJson('/api/session/ping')
             ->assertOk()
@@ -171,6 +212,55 @@ class AuthLoginTest extends TestCase
         $this->getJson('/api/auth/me')
             ->assertUnauthorized()
             ->assertJsonPath('message', 'Sesión expirada por inactividad');
+    }
+
+    public function test_session_timeout_preference_shortens_idle(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 1])
+            ->assertOk()
+            ->assertJsonPath('data.idle_seconds', 60);
+
+        $this->postJson('/api/session/ping')
+            ->assertOk()
+            ->assertJsonPath('data.idle_seconds', 60);
+
+        $this->travel(61)->seconds();
+
+        $this->postJson('/api/session/ping')
+            ->assertUnauthorized()
+            ->assertJsonPath('expired', true);
+    }
+
+    public function test_session_timeout_rejects_out_of_range(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 61])->assertUnprocessable();
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 0])->assertUnprocessable();
     }
 
     public function test_countries_proxies_catalog(): void
@@ -236,6 +326,61 @@ class AuthLoginTest extends TestCase
             ->assertJsonPath('dataResult.1.countryId', 'NI');
     }
 
+    public function test_countries_for_pimfg_uses_own_catalog_path(): void
+    {
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/api/PIMFG/Country/GetByCompany')) {
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => [[
+                        'sapCode' => 'MFG',
+                        'countryId' => 'HN',
+                        'typeCompany' => 'PIMFG',
+                        'applicationId' => '1',
+                        'name' => 'Honduras',
+                    ]],
+                ], 200);
+            }
+
+            return Http::response(['statusResult' => false], 500);
+        });
+
+        $this->getJson('/api/auth/countries?companyId=PIMFG')
+            ->assertOk()
+            ->assertJsonPath('statusResult', true)
+            ->assertJsonPath('dataResult.0.countryId', 'HN');
+    }
+
+    public function test_login_pimfg_uses_own_auth_url(): void
+    {
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/api/PIMFG/Auth') && $request->method() === 'POST') {
+                return Http::response($this->pipsaSuccessPayload(), 200);
+            }
+
+            return Http::response(['statusResult' => false], 500);
+        });
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa MFG',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+            'companyId' => 'PIMFG',
+        ])->assertOk()
+            ->assertJsonPath('data.session.userName', 'jperez')
+            ->assertJsonPath('data.tenant.id', 'PIMFG')
+            ->assertJsonPath('data.tenant.apiCode', 'PIMFG');
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/api/PIMFG/Auth')
+                && $request['userName'] === 'jperez'
+                && $request['domain'] === 'promasa.hn';
+        });
+    }
+
     public function test_login_nauffar_uses_pipsa_auth_on_dw_url(): void
     {
         Http::fake(function ($request) {
@@ -283,8 +428,7 @@ class AuthLoginTest extends TestCase
         Http::assertSent(function ($request) {
             return str_contains($request->url(), '/api/DW/Auth')
                 && $request['userName'] === 'ana'
-                && $request['countryCode'] === 'NI'
-                && ($request['domain'] ?? '') === '';
+                && $request['countryCode'] === 'NI';
         });
     }
 

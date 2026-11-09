@@ -1,12 +1,13 @@
+import { KeenIcon } from './KeenIcon';
 import { publicAsset } from '../lib/assets';
 import { useAuthStore } from '../stores/auth';
-import { KeenIcon } from './KeenIcon';
 
 type UserNavbarProps = {
   onLogout: () => void;
+  onPreferences: () => void;
 };
 
-export function UserNavbar({ onLogout }: UserNavbarProps) {
+export function UserNavbar({ onLogout, onPreferences }: UserNavbarProps) {
   const session = useAuthStore((s) => s.session);
   const avatar = publicAsset('media/avatars/NFPerson.jpeg');
 
@@ -30,7 +31,7 @@ export function UserNavbar({ onLogout }: UserNavbarProps) {
               <div className="symbol symbol-50px me-5">
                 <img alt="Usuario" src={avatar} />
               </div>
-              <div className="d-flex flex-column">
+              <div className="d-flex flex-column" data-no-translate>
                 <div className="fw-bold d-flex align-items-center fs-5">{session?.userName}</div>
                 <span className="fw-semibold text-muted fs-7">{String(session?.employeeCode ?? '')}</span>
                 <span className="fw-semibold text-muted fs-7">{session?.company}</span>
@@ -45,17 +46,26 @@ export function UserNavbar({ onLogout }: UserNavbarProps) {
               className="menu-link px-5"
               onClick={(event) => {
                 event.preventDefault();
+                onPreferences();
+              }}
+            >
+              <KeenIcon className="ki-duotone ki-setting-2 fs-2 me-2" paths={2} />
+              Mis Preferencias
+            </a>
+          </div>
+          <div className="separator my-2"></div>
+          <div className="menu-item px-5">
+            <a
+              href="#"
+              className="menu-link px-5"
+              onClick={(event) => {
+                event.preventDefault();
                 onLogout();
               }}
             >
               Cerrar Sesión
             </a>
           </div>
-        </div>
-      </div>
-      <div className="app-navbar-item d-lg-none ms-2 me-n2" title="Show header menu">
-        <div className="btn btn-flex btn-icon btn-active-color-primary w-30px h-30px" id="kt_app_header_menu_toggle">
-          <KeenIcon className="ki-duotone ki-element-4 fs-1" paths={2} />
         </div>
       </div>
     </div>

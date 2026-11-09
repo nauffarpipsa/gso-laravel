@@ -10,6 +10,8 @@ final class CanonicalSessionStore
 
     public const COMPANY_KEY = 'gso.company_id';
 
+    public const IDLE_SECONDS_KEY = 'gso.idle_seconds';
+
     public function put(CanonicalSession $session, ?string $companyId = null): void
     {
         session()->regenerate(true);
@@ -32,7 +34,7 @@ final class CanonicalSessionStore
 
     public function forget(): void
     {
-        session()->forget([self::SESSION_KEY, self::LAST_ACTIVITY_KEY, self::COMPANY_KEY]);
+        session()->forget([self::SESSION_KEY, self::LAST_ACTIVITY_KEY, self::COMPANY_KEY, self::IDLE_SECONDS_KEY]);
         session()->invalidate();
         session()->regenerateToken();
     }
@@ -40,6 +42,24 @@ final class CanonicalSessionStore
     public function touch(): void
     {
         session()->put(self::LAST_ACTIVITY_KEY, now()->getTimestamp());
+    }
+
+    public function putIdleSeconds(int $seconds): void
+    {
+        session()->put(self::IDLE_SECONDS_KEY, $seconds);
+    }
+
+    public function idleSeconds(): int
+    {
+        $value = session()->get(self::IDLE_SECONDS_KEY);
+        if (is_int($value) && $value > 0) {
+            return $value;
+        }
+        if (is_numeric($value) && (int) $value > 0) {
+            return (int) $value;
+        }
+
+        return (int) config('gso.idle_seconds', 1200);
     }
 
     public function lastActivity(): ?int

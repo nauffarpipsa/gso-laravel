@@ -17,19 +17,14 @@ final class Tenant
 
     public static function fromEnv(): self
     {
-        $id = (string) config('tenancy.id', 'pipsa');
-
-        return self::fromId($id);
+        return self::fromId(self::activeId());
     }
 
     public static function fromId(string $id, bool $applyEnvOverlay = false): self
     {
-        $available = config('tenancy.available', ['pipsa', 'nauffar']);
-        if (! in_array($id, $available, true)) {
-            throw new InvalidArgumentException("Tenant desconocido: {$id}. Válidos: ".implode(', ', $available));
-        }
+        $canonical = self::canonicalId($id);
 
-        $path = config_path('tenants/'.$id.'.php');
+        $path = config_path('tenants/'.$canonical.'.php');
         if (! is_file($path)) {
             throw new RuntimeException("Falta el perfil de tenant: {$path}");
         }
@@ -37,12 +32,62 @@ final class Tenant
         /** @var array<string, mixed> $config */
         $config = require $path;
 
-        $active = (string) config('tenancy.id', 'pipsa');
-        if ($applyEnvOverlay || $id === $active) {
+        if ($applyEnvOverlay || strcasecmp($canonical, self::activeIdOrEmpty()) === 0) {
             $config = self::overlayEnv($config);
         }
 
-        return new self($id, $config);
+        return new self($canonical, $config);
+    }
+
+    public static function canonicalId(string $id): string
+    {
+        $needle = trim($id);
+        foreach (self::availableIds() as $candidate) {
+            if (strcasecmp($candidate, $needle) === 0) {
+                return $candidate;
+            }
+        }
+
+        throw new InvalidArgumentException(
+            "Tenant desconocido: {$id}. Válidos: ".implode(', ', self::availableIds())
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function availableIds(): array
+    {
+        $available = config('tenancy.available');
+        if (! is_array($available) || $available === []) {
+            throw new RuntimeException(
+                'tenancy.available está vacío o mal configurado en config/tenancy.php'
+            );
+        }
+
+        return array_values($available);
+    }
+
+    public static function activeId(): string
+    {
+        $id = self::activeIdOrEmpty();
+        if ($id === '') {
+            throw new RuntimeException(
+                'APP_TENANT / tenancy.id no está configurado. Define APP_TENANT=pipsa|PIMFG|nauffar en .env'
+            );
+        }
+
+        return $id;
+    }
+
+    /**
+     * Tenant activo sin fallar: solo para decidir overlay /.env. fromEnv() usa activeId().
+     */
+    private static function activeIdOrEmpty(): string
+    {
+        $id = config('tenancy.id');
+
+        return is_string($id) ? trim($id) : '';
     }
 
     /**
@@ -73,24 +118,32 @@ final class Tenant
 
     public function name(): string
     {
-        return (string) $this->get('name', $this->id);
+        $name = trim((string) $this->get('name', ''));
+        if ($name === '') {
+            throw new RuntimeException("Falta name en config/tenants/{$this->id}.php");
+        }
+
+        return $name;
     }
 
     public function apiCode(): string
     {
         $fromProfile = strtoupper(trim((string) $this->get('api_code', '')));
-        if ($fromProfile !== '') {
-            return $fromProfile;
+        if ($fromProfile === '') {
+            throw new RuntimeException("Falta api_code en config/tenants/{$this->id}.php");
         }
 
-        $codes = config('gso-apis.codes', []);
-
-        return strtoupper((string) ($codes[$this->id] ?? ''));
+        return $fromProfile;
     }
 
     public function authContract(): string
     {
-        return (string) $this->get('auth.contract', 'pipsa');
+        $contract = trim((string) $this->get('auth.contract', ''));
+        if ($contract === '') {
+            throw new RuntimeException("Falta auth.contract en config/tenants/{$this->id}.php");
+        }
+
+        return $contract;
     }
 
     public function feature(string $name): bool
@@ -115,8 +168,7 @@ final class Tenant
         $baseTemplate = (string) config('gso-apis.shared.base', '');
         $base = $this->interpolate($baseTemplate, $code, '');
 
-        $active = (string) config('tenancy.id', 'pipsa');
-        if ($this->id === $active) {
+        if ($this->id === self::activeIdOrEmpty()) {
             foreach ([$key, $canonical] as $overrideKey) {
                 $override = config('services.gso.'.$overrideKey);
                 if (is_string($override) && $override !== '') {
@@ -134,15 +186,30 @@ final class Tenant
         }
 
         if ($canonical === 'base') {
+            if ($base === '') {
+                throw new RuntimeException(
+                    'Falta gso-apis.shared.base (o GSO_API_BASE) para resolver URLs del tenant'
+                );
+            }
+
             return $base;
         }
 
         $shared = config('gso-apis.shared.'.$canonical);
         if (! is_string($shared) || $shared === '') {
-            return '';
+            throw new RuntimeException(
+                "API «{$key}» (canónica: {$canonical}) no configurada en gso-apis.php para tenant {$this->id}"
+            );
         }
 
-        return $this->interpolate($shared, $code, $base);
+        $resolved = $this->interpolate($shared, $code, $base);
+        if ($resolved === '') {
+            throw new RuntimeException(
+                "API «{$key}» resolvió URL vacía para tenant {$this->id}"
+            );
+        }
+
+        return $resolved;
     }
 
     private function canonicalApiKey(string $key): string
@@ -201,7 +268,14 @@ final class Tenant
 
     public function legacyBasePath(): string
     {
-        return (string) $this->get('login.legacy_base_path', '/GSO');
+        $path = trim((string) $this->get('login.legacy_base_path', ''));
+        if ($path === '') {
+            throw new RuntimeException(
+                "Falta login.legacy_base_path en config/tenants/{$this->id}.php (o GSO_LEGACY_PATH en .env)"
+            );
+        }
+
+        return $path;
     }
 
     private function interpolate(string $template, string $code, string $base): string

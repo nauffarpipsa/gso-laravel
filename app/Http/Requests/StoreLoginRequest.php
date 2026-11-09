@@ -6,7 +6,7 @@ use App\Tenancy\CompanyDirectory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-final class LoginRequest extends FormRequest
+final class StoreLoginRequest extends FormRequest
 {
     public function authorize(): bool
     {

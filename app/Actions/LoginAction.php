@@ -9,6 +9,8 @@ use App\Auth\Exceptions\AuthUnavailableException;
 use App\Auth\Exceptions\InvalidCredentialsException;
 use App\Auth\LoginContext;
 use App\Auth\MenuSorter;
+use App\Auth\MenuSpaLinker;
+use App\Auth\MenuSpaMapper;
 use App\Http\Integrations\AuthApiClient;
 use App\Tenancy\CompanyDirectory;
 use App\Tenancy\Tenant;
@@ -34,7 +36,7 @@ final class LoginAction
         $login = $tenant->login();
         $domain = (string) ($login['domain'] ?? '');
 
-        if ($tenant->apiCode() === 'PI' && $domain === '') {
+        if ($tenant->apiCode() !== 'DW' && $domain === '') {
             throw new RuntimeException('LOGIN_DOMAIN no está configurado para esta compañía');
         }
 
@@ -66,7 +68,8 @@ final class LoginAction
         }
 
         $session = $adapter->toCanonical($json, $context);
-        $session = $session->withMenu(MenuSorter::sort($session->menu));
+        $menu = MenuSpaLinker::apply(MenuSpaMapper::map(MenuSorter::sort($session->menu)), $tenant);
+        $session = $session->withMenu($menu);
 
         $this->store->put($session, $tenant->id);
 

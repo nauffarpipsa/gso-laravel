@@ -1,14 +1,18 @@
-import { useLayoutEffect, type ReactNode } from 'react';
-import { Link, Outlet } from 'react-router';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
 import { KeenIcon } from '../components/KeenIcon';
 import { KeenMenu } from '../components/KeenMenu';
+import { SessionIdleWarning } from '../components/SessionIdleWarning';
 import { UserNavbar } from '../components/UserNavbar';
+import { UserPreferencesModal } from '../components/UserPreferencesModal';
 import { useKeenBody } from '../hooks/useKeenBody';
 import { useSessionHeartbeat } from '../hooks/useSessionHeartbeat';
 import { publicAsset } from '../lib/assets';
 import { appBasePath } from '../lib/config';
-import { destroyKeenNode, initKeenShell } from '../lib/keen';
+import { destroyKeenNode, initKeenShell, releaseDesktopSidebarInlineStyles, toggleSidebarMinimize } from '../lib/keen';
 import { countryFlagFile } from '../lib/menuIcons';
+import { applyStoredPageLanguage } from '../lib/pageTranslation';
+import { clearRecentPages } from '../lib/recentPages';
 import { api } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 
@@ -17,24 +21,39 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const tenant = useAuthStore((s) => s.tenant);
   const clear = useAuthStore((s) => s.clear);
   useKeenBody('app');
-  useSessionHeartbeat();
+  const idle = useSessionHeartbeat();
+  const location = useLocation();
+  const [showPreferences, setShowPreferences] = useState(false);
 
   useLayoutEffect(() => {
     initKeenShell();
     const menuEl = document.getElementById('kt_app_sidebar_menu');
     const drawerEl = document.getElementById('kt_app_sidebar');
 
+    const onResize = (): void => releaseDesktopSidebarInlineStyles();
+    window.addEventListener('resize', onResize);
+
     return () => {
+      window.removeEventListener('resize', onResize);
       destroyKeenNode('menu', menuEl);
       destroyKeenNode('drawer', drawerEl);
     };
   }, [session?.menu]);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void applyStoredPageLanguage();
+    }, 50);
+
+    return () => window.clearTimeout(id);
+  }, [location.pathname, session?.menu]);
 
   async function logout() {
     try {
       await api.post('/auth/logout');
     } finally {
       clear();
+      clearRecentPages();
       const base = appBasePath() === '/' ? '' : appBasePath();
       window.location.assign(`${base}/login`);
     }
@@ -46,6 +65,14 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
   return (
     <div className="d-flex flex-column flex-root app-root" id="kt_app_root">
+      {showPreferences ? <UserPreferencesModal onClose={() => setShowPreferences(false)} /> : null}
+      {idle.showWarning ? (
+        <SessionIdleWarning
+          secondsLeft={idle.secondsLeft}
+          onExtend={() => void idle.extendSession()}
+          onLogout={() => void logout()}
+        />
+      ) : null}
       <div className="app-page flex-column flex-column-fluid" id="kt_app_page">
         <div id="kt_app_header" className="app-header">
           <div
@@ -57,16 +84,16 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                 <KeenIcon className="ki-duotone ki-abstract-14 fs-1" paths={2} />
               </div>
             </div>
+            {/* Solo móvil (legado MobileLogo): logo compañía. Desktop usa bandera en sidebar. */}
             <div className="d-flex align-items-center flex-grow-1 flex-lg-grow-0">
               <Link to="/" className="d-lg-none">
-                <img alt="País" src={flag} className="h-30px me-2" />
                 <img alt="Logo" src={menuLogo} className="theme-light-show h-30px" />
                 <img alt="Logo" src={menuLogo} className="theme-dark-show h-30px" />
               </Link>
             </div>
             <div className="d-flex align-items-stretch justify-content-between flex-lg-grow-1" id="kt_app_header_wrapper">
               <div className="app-header-menu app-header-mobile-drawer align-items-stretch"></div>
-              <UserNavbar onLogout={() => void logout()} />
+              <UserNavbar onLogout={() => void logout()} onPreferences={() => setShowPreferences(true)} />
             </div>
           </div>
         </div>
@@ -78,25 +105,24 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             data-kt-drawer-name="app-sidebar"
             data-kt-drawer-activate="{default: true, lg: false}"
             data-kt-drawer-overlay="true"
-            data-kt-drawer-width="225px"
+            data-kt-drawer-width="265px"
             data-kt-drawer-direction="start"
             data-kt-drawer-toggle="#kt_app_sidebar_mobile_toggle"
           >
+            {/* Solo desktop (legado Logo.html): bandera país + minimize */}
             <div className="app-sidebar-logo px-6" id="kt_app_sidebar_logo">
-              <Link to="/" className="d-flex align-items-center">
-                <img alt="País" src={flag} className="h-30px app-sidebar-logo-default me-2" />
-                <img alt="Compañía" src={menuLogo} className="h-25px app-sidebar-logo-default d-none d-lg-inline" />
+              <Link to="/">
+                <img alt="País" src={flag} className="h-30px app-sidebar-logo-default" />
               </Link>
-              <div
+              <button
+                type="button"
                 id="kt_app_sidebar_toggle"
                 className="app-sidebar-toggle btn btn-icon btn-sm h-30px w-30px rotate"
-                data-kt-toggle="true"
-                data-kt-toggle-state="active"
-                data-kt-toggle-target="body"
-                data-kt-toggle-name="app-sidebar-minimize"
+                onClick={() => toggleSidebarMinimize()}
+                aria-label="Ocultar menú"
               >
                 <KeenIcon className="ki-duotone ki-double-left fs-2 rotate-180" paths={2} />
-              </div>
+              </button>
             </div>
             <div className="app-sidebar-menu overflow-hidden flex-column-fluid">
               <div id="kt_app_sidebar_menu_wrapper" className="app-sidebar-wrapper">
@@ -124,7 +150,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             </div>
           </div>
           <div className="app-main flex-column flex-row-fluid" id="kt_app_main">
-            <div className="d-flex flex-column flex-column-fluid">
+            <div className="d-flex flex-column flex-column-fluid flex-grow-1">
               {children ?? <Outlet />}
             </div>
             <div id="kt_app_footer" className="app-footer">

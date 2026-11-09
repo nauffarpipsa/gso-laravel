@@ -37,8 +37,8 @@ Do **not** use for Laravel PHP (use `laravel-oop-practices`) or Engram (use `eng
 5. **Routing** — React Router; menu items either SPA paths or full legacy paths under `tenant.legacyBasePath` / `/GSO/...`.
 6. **Permissions** — `usePermission(path)` reading canonical session indexes (`typeId` 1 screen / 2 button); hide buttons, do not rely on obscurity.
 7. **Keen is the look** — markup and classes from the GSO HTML edition (`app-*`, `menu-link`, `btn`, `ki-duotone`, `data-kt-*`). Do **not** use Tailwind (it resets Bootstrap/Keen). Do **not** use Metronic React.
-8. **Keen JS only for the shell** — `KTDrawer` / `KTMenu` / `KTScroll` after paint (`useLayoutEffect` + `createInstances`). Keep `AppLayout` around `<Outlet />` so header/sidebar are not remounted. Bundles load in Blade, not inside the Vite chunk.
-9. **Syncfusion** — only grids/inputs of migrated modules (`@syncfusion/ej2-react-*`); register license once from `import.meta.env.VITE_SYNCFUSION_LICENSE` (never commit the key); locale `es-ES`.
+8. **Keen JS only for the shell** — `KTDrawer` / `KTMenu` / `KTScroll` / `KTToggle` / `KTThemeMode` after paint (`useLayoutEffect` + `initKeenShell`). Keep `AppLayout` around `<Outlet />` so header/sidebar are not remounted. Bundles load in Blade **before** `@vite` (so toggle/theme exist when React mounts).
+9. **Syncfusion** — only grids/inputs of migrated modules (`@syncfusion/ej2-react-*` **34.x**). Register license once from `import.meta.env.VITE_SYNCFUSION_LICENSE` (never commit the key); locale `es-ES`.
 10. **Effects hygiene** — cleanup timers (idle 20m heartbeat), abort fetches, disconnect WebSockets on unmount; destroy Keen instances if the menu node is replaced.
 11. **One stack** — no Vue leftovers; `.tsx` / `.ts` only for new UI.
 12. **Arquitectura de pantallas** — each route is a folder under `resources/js/screens/{nombre}/`. The `*Screen.tsx` file is the container. Screen-private `components/`, `hooks/`, `lib/` stay inside that folder. Do not import from another screen. Promote to `components/`, `hooks/` or `lib/` only when a second screen needs it.

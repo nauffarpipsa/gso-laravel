@@ -2,10 +2,8 @@
 
 namespace App\Tenancy;
 
-use InvalidArgumentException;
-
 /**
- * Catálogo de compañías (Pipsa / Nauffar) para el login.
+ * Catálogo de compañías (Pipsa / Pipsa MFG / Nauffar) para el login.
  * En UI es «compañía»; el id es el perfil (no confundir con companyNumber del catálogo de países).
  */
 final class CompanyDirectory
@@ -25,13 +23,9 @@ final class CompanyDirectory
 
     public function resolve(?string $companyId, Tenant $fallback): Tenant
     {
-        $id = strtolower(trim((string) $companyId));
+        $id = trim((string) $companyId);
         if ($id === '') {
             return $fallback;
-        }
-
-        if (! in_array($id, $this->availableIds(), true)) {
-            throw new InvalidArgumentException("Compañía desconocida: {$id}");
         }
 
         return Tenant::fromId($id);
@@ -64,8 +58,6 @@ final class CompanyDirectory
      */
     private function availableIds(): array
     {
-        $available = config('tenancy.available', ['pipsa', 'nauffar']);
-
-        return is_array($available) ? array_values($available) : ['pipsa', 'nauffar'];
+        return Tenant::availableIds();
     }
 }

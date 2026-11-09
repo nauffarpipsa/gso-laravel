@@ -6,9 +6,11 @@ use App\Actions\LoginAction;
 use App\Auth\CanonicalSessionStore;
 use App\Auth\Exceptions\AuthUnavailableException;
 use App\Auth\Exceptions\InvalidCredentialsException;
+use App\Auth\MenuSpaLinker;
+use App\Auth\MenuSpaMapper;
 use App\Http\Controllers\Controller;
 use App\Http\Integrations\AuthApiClient;
-use App\Http\Requests\LoginRequest;
+use App\Http\Requests\StoreLoginRequest;
 use App\Tenancy\CompanyDirectory;
 use App\Tenancy\Tenant;
 use Illuminate\Http\Client\ConnectionException;
@@ -64,7 +66,7 @@ final class AuthController extends Controller
         return response()->json($payload);
     }
 
-    public function login(LoginRequest $request): JsonResponse
+    public function login(StoreLoginRequest $request): JsonResponse
     {
         try {
             $session = $this->loginAction->execute($request->credentials());
@@ -102,6 +104,9 @@ final class AuthController extends Controller
                 'expired' => true,
             ], 401);
         }
+
+        $menu = MenuSpaLinker::apply(MenuSpaMapper::map($session->menu), $this->tenant);
+        $session = $session->withMenu($menu);
 
         return response()->json([
             'data' => [

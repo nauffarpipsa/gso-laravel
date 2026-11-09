@@ -24,7 +24,19 @@ class CompanyDirectoryTest extends TestCase
         $this->assertSame('DW', $byId['nauffar']['apiCode']);
         $this->assertSame('NauffarLogin.png', $byId['nauffar']['branding']['logo_asset']);
         $this->assertSame('Pipsa.jpg', $byId['pipsa']['branding']['logo_asset']);
+        $this->assertSame('Pipsa MFG', $byId['PIMFG']['name']);
+        $this->assertSame('PIMFG', $byId['PIMFG']['apiCode']);
+        $this->assertSame('PipsaMFG.png', $byId['PIMFG']['branding']['logo_asset']);
         $this->assertArrayNotHasKey('companyNumber', $byId['pipsa']);
+    }
+
+    public function test_resolve_pimfg_normalizes_case(): void
+    {
+        $fallback = Tenant::fromId('pipsa');
+        $tenant = (new CompanyDirectory)->resolve('pimfg', $fallback);
+
+        $this->assertSame('PIMFG', $tenant->id);
+        $this->assertSame('PIMFG', $tenant->apiCode());
     }
 
     public function test_resolve_nauffar_id_returns_dw_profile(): void

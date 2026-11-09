@@ -1,5 +1,6 @@
 import type { MenuNode } from '../types/auth';
 import { normalizeMenuLabel } from './menuIcons';
+import { isRegisteredSpaPath, spaPathByLabel, spaPathByLegacy } from './spaRoutes';
 
 const LABEL_HREF: Record<string, string> = {
   cotizaciones: 'apps/Cotizaciones/Cotizaciones.php',
@@ -10,7 +11,6 @@ const LABEL_HREF: Record<string, string> = {
   depositos: 'authentication/general/maintenance.html',
   'gestion de anulacion': 'authentication/general/maintenance.html',
   'configuracion de rutas': 'authentication/general/maintenance.html',
-  documentos: 'apps/autorizaciones/documentos/documentos.php',
   etiquetas: 'apps/Impresiones/Etiquetas/Etiquetas.php',
   reimpresion: 'apps/Impresiones/Reimpresion/Documentos.php',
   'consumir odata': 'apps/OData/ODatas.php',
@@ -26,9 +26,19 @@ const LABEL_HREF: Record<string, string> = {
   'detalle de pagos': 'apps/Prestamos/Reportes/DetallePagos.php',
   'solicitud intercompany': 'apps/import_export/solicitud/index.php',
   'contribucion por categorias': 'apps/import_export/contribution_category/index.php',
+  'contribución por categorías': 'apps/import_export/contribution_category/index.php',
   'contribucion por producto': 'apps/import_export/contribution_product/index.php',
+  'contribución por producto': 'apps/import_export/contribution_product/index.php',
+  'homologacion intercompany': 'apps/import_export/intercompany_homologation/index.php',
+  'homologación intercompany': 'apps/import_export/intercompany_homologation/index.php',
+  'homologacion de afiliadas': 'apps/import_export/affiliate_homologation/index.php',
+  'homologación de afiliadas': 'apps/import_export/affiliate_homologation/index.php',
   'estados de cuenta': 'apps/Creditos/Reportes/report-selector.php?accessName=Estados de Cuenta',
   'configuraciones generales': 'apps/configuraciones/configuracion_general/configuracion_general.php',
+  roles: 'apps/configuraciones/roles/role.php',
+  'listado de roles': 'apps/configuraciones/roles/role.php',
+  usuarios: 'apps/configuraciones/users/usuario.php',
+  'lista de usuarios': 'apps/configuraciones/users/usuario.php',
   'sesiones activas': 'admin/sesiones-activas.php',
   anuncios: 'admin/anuncios.php',
   combinaciones: 'apps/Operaciones/Combinaciones/index.php',
@@ -67,11 +77,12 @@ function isLegacyAppPath(value: string): boolean {
 }
 
 function isSpaPath(value: string): boolean {
-  if (!value.startsWith('/')) {
-    return false;
+  if (value === '/') {
+    return true;
   }
 
-  return !isLegacyAppPath(value);
+  // Solo rutas realmente migradas. Un routerLink tipo Angular (`/foo`) no es SPA.
+  return isRegisteredSpaPath(value);
 }
 
 function asSpaTo(value: string): string {
@@ -79,12 +90,21 @@ function asSpaTo(value: string): string {
 }
 
 export function resolveMenuTarget(node: MenuNode, legacyBase: string): MenuTarget {
+  const spaByLabel = spaPathByLabel(node.label);
+  if (spaByLabel) {
+    return { kind: 'spa', to: spaByLabel };
+  }
+
   const router = (node.routerLink ?? node.route ?? '').trim();
   if (router === '/') {
     return { kind: 'spa', to: '/' };
   }
 
   if (router !== '') {
+    const fromLegacyRouter = spaPathByLegacy(router);
+    if (fromLegacyRouter) {
+      return { kind: 'spa', to: fromLegacyRouter };
+    }
     const spaCandidate = asSpaTo(router);
     if (isSpaPath(spaCandidate)) {
       return { kind: 'spa', to: spaCandidate };
@@ -104,12 +124,20 @@ export function resolveMenuTarget(node: MenuNode, legacyBase: string): MenuTarge
     if (legacy.startsWith('http://') || legacy.startsWith('https://')) {
       return { kind: 'external', href: legacy };
     }
+    const fromLegacy = spaPathByLegacy(legacy);
+    if (fromLegacy) {
+      return { kind: 'spa', to: fromLegacy };
+    }
 
     return { kind: 'legacy', href: joinLegacy(legacyBase, legacy) };
   }
 
   const mapped = LABEL_HREF[normalizeMenuLabel(node.label)];
   if (mapped) {
+    const fromMapped = spaPathByLegacy(mapped);
+    if (fromMapped) {
+      return { kind: 'spa', to: fromMapped };
+    }
     return { kind: 'legacy', href: joinLegacy(legacyBase, mapped) };
   }
 

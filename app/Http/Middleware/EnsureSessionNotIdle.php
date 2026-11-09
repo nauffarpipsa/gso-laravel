@@ -19,7 +19,7 @@ final class EnsureSessionNotIdle
     public function handle(Request $request, Closure $next): Response
     {
         $last = $this->store->lastActivity();
-        $idle = (int) config('gso.idle_seconds', 1200);
+        $idle = $this->store->idleSeconds();
 
         if ($last !== null && (now()->getTimestamp() - $last) > $idle) {
             $this->store->forget();
@@ -30,9 +30,19 @@ final class EnsureSessionNotIdle
             ], 401);
         }
 
-        $response = $next($request);
-        $this->store->touch();
+        if ($this->shouldTouch($request)) {
+            $this->store->touch();
+        }
 
-        return $response;
+        return $next($request);
+    }
+
+    private function shouldTouch(Request $request): bool
+    {
+        if (! $request->is('api/session/ping')) {
+            return true;
+        }
+
+        return $request->boolean('touch');
     }
 }

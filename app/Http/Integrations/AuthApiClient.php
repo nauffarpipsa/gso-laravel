@@ -7,7 +7,6 @@ use App\Auth\LoginContext;
 use App\Tenancy\Tenant;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 final class AuthApiClient
 {
@@ -19,9 +18,6 @@ final class AuthApiClient
     public function login(Tenant $tenant, AuthResponseAdapter $adapter, LoginContext $context): array
     {
         $url = $adapter->loginUrl($tenant);
-        if ($url === '') {
-            throw new RuntimeException('API de login no configurada para esta compañía');
-        }
 
         $response = Http::acceptJson()
             ->asJson()
@@ -42,9 +38,6 @@ final class AuthApiClient
     public function countries(Tenant $tenant): array
     {
         $base = rtrim($tenant->api('auth'), '/');
-        if ($base === '') {
-            throw new RuntimeException('API auth no configurada para esta compañía');
-        }
 
         $response = Http::acceptJson()
             ->timeout(30)

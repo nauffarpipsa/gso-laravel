@@ -74,5 +74,8 @@ class AuthAdaptersTest extends TestCase
 
         $this->assertInstanceOf(PipsaAuthAdapter::class, AuthAdapterFactory::forTenant($pipsa));
         $this->assertInstanceOf(PipsaAuthAdapter::class, AuthAdapterFactory::forTenant($nauffar));
+
+        $pimfg = new Tenant('PIMFG', ['auth' => ['contract' => 'pipsa']]);
+        $this->assertInstanceOf(PipsaAuthAdapter::class, AuthAdapterFactory::forTenant($pimfg));
     }
 }

@@ -1,11 +1,27 @@
 /* Overrides GSO sobre Keen/Bootstrap. No usar Tailwind: su reset rompe el tema. */
 
+/* Keen asume body > #kt_app_root. El SPA intercala #root y el footer sube si hay poco contenido. */
+#root {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+#kt_app_root.app-root {
+    min-height: 100%;
+}
+
+#kt_app_main > .flex-column-fluid {
+    flex: 1 1 auto;
+}
+
 @media (max-width: 991.98px) {
     .bgi-size-cover.bgi-position-center {
         display: none !important;
     }
 
-    .company-container {
+    .company-hero--desktop {
         display: none !important;
     }
 
@@ -26,39 +42,68 @@
     }
 }
 
-.company-container {
+.company-hero {
     position: relative;
+    overflow: hidden;
+}
+
+.company-hero--desktop {
     height: 100vh;
-    overflow: hidden;
     width: 100%;
 }
 
-.company-image {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-}
-
-.mobile-company-container {
-    position: relative;
+.company-hero--mobile {
     height: 120px;
-    overflow: hidden;
     margin: 0 auto;
     max-width: 300px;
 }
 
-.mobile-company-image {
+.company-hero__layer {
     position: absolute;
-    width: 100%;
-    height: 100%;
-    background-size: contain;
+    inset: 0;
     background-position: center;
     background-repeat: no-repeat;
+}
+
+.company-hero--desktop .company-hero__layer {
+    background-size: cover;
+}
+
+.company-hero--mobile .company-hero__layer {
+    background-size: contain;
+}
+
+.company-hero__layer.is-outgoing {
+    transform: scale(1.04);
+    filter: saturate(0.85);
+    transition: transform 0.65s ease, filter 0.65s ease;
+}
+
+.company-hero__layer.is-incoming {
+    z-index: 1;
+    animation: company-hero-slice 0.65s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes company-hero-slice {
+    from {
+        clip-path: polygon(0 0, 0 0, 16% 100%, 0 100%);
+    }
+
+    to {
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .company-hero__layer.is-outgoing {
+        transform: none;
+        filter: none;
+        transition: none;
+    }
+
+    .company-hero__layer.is-incoming {
+        animation: none;
+    }
 }
 
 .d-flex.flex-lg-row-fluid.w-lg-50.order-2.order-lg-1 {
@@ -67,4 +112,17 @@
 
 .d-flex.flex-column.flex-lg-row.flex-column-fluid {
     min-height: 100vh;
+}
+
+/* Evita que <button class="menu-link"> herede estilo de botón del navegador/Syncfusion */
+#kt_app_sidebar_menu button.menu-link {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    width: 100%;
+    text-align: inherit;
+    font: inherit;
+    color: inherit;
+    padding: 0.65rem 1rem;
 }
