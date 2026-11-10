@@ -15,6 +15,19 @@ final class ScreenGate
             '/documentos',
             'apps/autorizaciones/documentos/documentos.php',
         ],
+        '/roles' => [
+            '/roles',
+            'apps/configuraciones/roles/role.php',
+            'apps/configuraciones/roles/roles.php',
+        ],
+        '/usuarios' => [
+            '/usuarios',
+            'apps/configuraciones/users/usuario.php',
+        ],
+        '/intercompany' => [
+            '/intercompany',
+            'apps/import_export/solicitud/index.php',
+        ],
     ];
 
     /**
@@ -22,6 +35,9 @@ final class ScreenGate
      */
     private const MENU_LABELS = [
         '/documentos' => ['documentos'],
+        '/roles' => ['roles', 'roles y permisos', 'listado de roles'],
+        '/usuarios' => ['usuarios', 'lista de usuarios'],
+        '/intercompany' => ['solicitud intercompany'],
     ];
 
     public static function allows(CanonicalSession $session, string $screen): bool

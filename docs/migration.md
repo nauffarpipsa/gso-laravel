@@ -22,7 +22,7 @@ Referencia PHP: `C:\wamp64\www\CorporativoPipsa\GSO` (Pipsa) o el path de Nauffa
 2. Localizar la pantalla PHP y las llamadas HTTP (nunca el navegador a `192.168.*`).
 3. BFF: Integration + Action + ruta `/api/...` + `Http::fake` en Feature test.
 4. SPA: `resources/js/screens/{nombre}/` (carpeta propia; no importar otra pantalla).
-5. Registrar la ruta en `App.tsx`. El ítem de menú deja de ser legado cuando `resolveMenuTarget` resuelve `kind: 'spa'` (quitar el mapeo en `legacyHref.ts` `LABEL_HREF` si ya no hace falta).
+5. Registrar la ruta en `App.tsx`. Auth debe mandar ese `routerLink` en el menú.
 6. Respetar `tenant()->feature(...)`. El token Auth no sale al SPA.
 7. Verificar en el navegador el flujo real (no solo screenshot).
 8. Commit/push a `dev` solo si lo piden.
@@ -32,15 +32,15 @@ Referencia PHP: `C:\wamp64\www\CorporativoPipsa\GSO` (Pipsa) o el path de Nauffa
 - Auth unificado (Pipsa / PIMFG / Nauffar), bootstrap, catálogo, idle 20 min
 - Shell Keen, tema, recientes, login con slice de compañía
 - Tenancy fail-fast; `{code}` Auth: `PI` | `PIMFG` | `DW`
-- Menú mixto: SPA `/` + Documentos `/documentos` + Roles `/roles` + Usuarios `/usuarios` + Homologación Intercompany `/homologacion-intercompany`; el resto aún apunta a `legacyBasePath`
+- Menú solo SPA: `routerLink` de Auth. Si Auth manda `/`, el label resuelve las pantallas que ya existen
 
 ## Pendiente (una fila por sesión)
 
-Estado: **legado** = enlace PHP. **spa** = ruta React + BFF.
+Estado: **pendiente** = aún no hay pantalla SPA. **spa** = ruta React + BFF.
 
 | Módulo | Flag | PHP / nota | Estado |
 |--------|------|------------|--------|
-| Solicitud intercompany | `solicitud` | `apps/import_export/solicitud/` | legado |
+| Solicitud intercompany | `solicitud` | `apps/import_export/solicitud/` | spa `/intercompany` |
 | Contribución categorías | `contributions` | `apps/import_export/contribution_category/` | spa `/contribucion-categorias` |
 | Contribución producto | `contributions` | `apps/import_export/contribution_product/` | spa `/contribucion-producto` |
 | Combinaciones | `operaciones` | `apps/Operaciones/Combinaciones/` | legado |

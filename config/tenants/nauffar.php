@@ -21,7 +21,6 @@ return [
     'login' => [
         'domain' => 'promasa.hn',
         'company_number' => '103',
-        'legacy_base_path' => '/Corporativo/GSO',
     ],
     'features' => [
         'solicitud' => false,

@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import '../../../lib/syncfusion';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Page, Sort } from '@syncfusion/ej2-react-grids';
 import { KeenIcon } from '../../../components/KeenIcon';
-import { appBase } from '../../../lib/config';
+import { PdfViewerModal } from '../../../components/PdfViewerModal';
+import { ScreenModal } from '../../../components/ScreenModal';
 import { authTypeOf, formatDateEs, formatDecimal, formatMoney, isFlag } from '../lib/documentoStatus';
 import type { AuthorizationDetail, DocumentoRow, ProductDetail } from '../lib/types';
-import { ScreenModal } from './ScreenModal';
 
 type DocumentoDetalleModalProps = {
   row: DocumentoRow;
@@ -288,7 +289,7 @@ function Tipo4Pdf({
   busy: boolean;
   onPick: (file: File) => void;
 }) {
-  const pdfUrl = pathFile !== '' ? `${appBase()}/api/documentos/pdf?path=${encodeURIComponent(pathFile)}` : '';
+  const [pdfOpen, setPdfOpen] = useState(false);
 
   return (
     <div className="d-flex flex-column">
@@ -318,12 +319,20 @@ function Tipo4Pdf({
           </label>
         ) : null}
         {pathFile !== '' ? (
-          <a className="btn btn-primary" href={pdfUrl} target="_blank" rel="noreferrer">
+          <button type="button" className="btn btn-primary" onClick={() => setPdfOpen(true)}>
             <KeenIcon className="ki-duotone ki-eye fs-2" paths={2} />
             Ver PDF
-          </a>
+          </button>
         ) : null}
       </div>
+      {pdfOpen && pathFile !== '' ? (
+        <PdfViewerModal
+          src="/documentos/pdf"
+          params={{ path: pathFile }}
+          fileName={pathFile.split('/').pop() || 'documento.pdf'}
+          onClose={() => setPdfOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
-import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { api } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/apiError';
 import { useScreenAccess } from '../../hooks/useScreenAccess';
 import { useAuthStore } from '../../stores/auth';
 import { CommentModal } from './components/CommentModal';
@@ -11,17 +11,6 @@ import { DocumentosToolbar } from './components/DocumentosToolbar';
 import { useDocumentos } from './hooks/useDocumentos';
 import { authTypeOf } from './lib/documentoStatus';
 import type { AuthorizationDetail, DocumentoRow } from './lib/types';
-
-function actionMessage(error: unknown, fallback: string): string {
-  if (isAxiosError(error)) {
-    const data = error.response?.data as { message?: string } | undefined;
-    if (data?.message != null && data.message !== '') {
-      return data.message;
-    }
-  }
-
-  return fallback;
-}
 
 export function DocumentosScreen() {
   const tenant = useAuthStore((s) => s.tenant);
@@ -87,7 +76,7 @@ export function DocumentosScreen() {
       closeDetail();
       await load();
     } catch (err) {
-      setCommentError(actionMessage(err, 'Error al procesar la solicitud'));
+      setCommentError(apiErrorMessage(err, 'Error al procesar la solicitud'));
     } finally {
       setBusy(false);
     }
@@ -118,7 +107,7 @@ export function DocumentosScreen() {
       setSelected({ ...selected, path_file: pathFile });
       setDetailMessage('PDF cargado exitosamente');
     } catch (err) {
-      setDetailMessage(actionMessage(err, 'Error al cargar el PDF'));
+      setDetailMessage(apiErrorMessage(err, 'Error al cargar el PDF'));
     } finally {
       setBusy(false);
     }

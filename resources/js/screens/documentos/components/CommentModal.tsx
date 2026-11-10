@@ -1,4 +1,4 @@
-import { ScreenModal } from './ScreenModal';
+import { ScreenModal } from '../../../components/ScreenModal';
 
 type CommentModalProps = {
   mode: 'authorize' | 'refuse';

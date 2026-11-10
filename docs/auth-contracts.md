@@ -4,7 +4,7 @@ El front Laravel usa **un solo** `CanonicalSession` (modelo Pipsa). Pipsa, Pipsa
 
 URLs en [`config/gso-apis.php`](../config/gso-apis.php), no en los perfiles de tenant. Branding/features/login siguen en `config/tenants/{id}.php`.
 
-`LOGIN_DOMAIN`, `LOGIN_COMPANY_NUMBER`, `GSO_LEGACY_PATH` y `GSO_API_*` del `.env` solo se aplican al tenant activo (`APP_TENANT`). Cargar `Tenant::fromId('nauffar')` en un deploy Pipsa no hereda ese `.env` (sí usa el mapa compartido + websocket/préstamos de Nauffar).
+`LOGIN_DOMAIN`, `LOGIN_COMPANY_NUMBER` y `GSO_API_*` del `.env` solo se aplican al tenant activo (`APP_TENANT`). Cargar `Tenant::fromId('nauffar')` en un deploy Pipsa no hereda ese `.env` (sí usa el mapa compartido + websocket/préstamos de Nauffar).
 
 ## Código de ruta (`api_code`)
 
@@ -33,7 +33,7 @@ Clase: `App\Auth\Adapters\PipsaAuthAdapter`.
 
 ## Endpoints BFF (gso-laravel)
 
-- `GET /api/auth/bootstrap` — tenant activo (branding, features, `legacyBasePath`, `apiCode`) + listado de compañías.
+- `GET /api/auth/bootstrap` — tenant activo (branding, features, `apiCode`) + listado de compañías.
 - `GET /api/auth/countries?companyId=` — proxy a `{api('auth')}/Country/GetByCompany`.
 - `POST /api/auth/login` — Form Request + `LoginAction` + adapter; sesión Laravel. El token Auth **no** se envía al SPA.
 - `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/session/ping` — idle 20 min (`gso.idle_seconds`).

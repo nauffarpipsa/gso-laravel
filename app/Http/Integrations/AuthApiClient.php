@@ -35,6 +35,43 @@ final class AuthApiClient
      *
      * @throws ConnectionException
      */
+    public function refresh(Tenant $tenant, string $refreshToken): array
+    {
+        $response = Http::acceptJson()
+            ->asJson()
+            ->timeout(30)
+            ->connectTimeout(10)
+            ->post($this->authUrl($tenant, '/refresh'), [
+                'refreshToken' => $refreshToken,
+            ]);
+
+        $json = $response->json();
+
+        return is_array($json) ? $json : [];
+    }
+
+    /**
+     * @throws ConnectionException
+     */
+    public function logout(Tenant $tenant, string $accessToken): void
+    {
+        Http::acceptJson()
+            ->withToken($accessToken)
+            ->timeout(30)
+            ->connectTimeout(10)
+            ->post($this->authUrl($tenant, '/logout'));
+    }
+
+    private function authUrl(Tenant $tenant, string $suffix): string
+    {
+        return rtrim($tenant->api('login'), '/').$suffix;
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws ConnectionException
+     */
     public function countries(Tenant $tenant): array
     {
         $base = rtrim($tenant->api('auth'), '/');

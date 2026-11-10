@@ -83,7 +83,7 @@ Routes: plural nouns REST where possible (`/api/solicitudes`, `/api/users`). Map
 - Shared API URLs: `config/gso-apis.php`. `{code}` = `PI`|`DW` only on Auth/catalog. Same-host keys are aliases (`api`, `prestamos`, `amortizacion`) without code. Websocket and préstamos stay per-company hosts.
 - `.env` overlay (`LOGIN_*`, `GSO_API_*`) applies **only** to the active tenant.
 - Feature flags: `tenant()->feature('solicitud')` — hide modules, do not delete code paths blindly.
-- Prefer `tenant()->api('intercompany')` at call sites (never hardcode IPs).
+- Prefer `tenant()->api('intercompany')` at call sites (8021, never 8023; never hardcode IPs).
 - Required tenancy values throw (`RuntimeException` / `InvalidArgumentException`) if missing — no silent `pipsa` / `/GSO` / empty URL. Feature flags may default to off.
 
 ## Validation and authorization
@@ -110,7 +110,7 @@ Routes: plural nouns REST where possible (`/api/solicitudes`, `/api/users`). Map
 
 ## Style
 
-- PHP 8.3+: constructor property promotion, backed enums for closed sets (status codes of *your* API, not SAP enums copied blindly).
+- PHP 8.4+: constructor property promotion, backed enums for closed sets (status codes of *your* API, not SAP enums copied blindly).
 - Avoid static god classes; facades OK at controller/Integration edge, inject in deep domain.
 - Run Pint before finishing.
 

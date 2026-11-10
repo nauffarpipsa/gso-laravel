@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { resolveMenuTarget } from '../lib/legacyHref';
+import { resolveMenuTarget } from '../lib/menuTarget';
 import { rootMenuIcon } from '../lib/menuIcons';
 import {
   pushRecentPage,
@@ -15,7 +15,6 @@ import { KeenIcon } from './KeenIcon';
 
 type KeenMenuProps = {
   items: MenuNode[];
-  legacyBase: string;
 };
 
 function MenuGlyph({ depth, label }: { depth: number; label: string }) {
@@ -42,21 +41,14 @@ function isMigratedSpaLeaf(item: MenuNode): boolean {
   }
 
   const router = (item.routerLink ?? item.route ?? '').trim();
+
   return router !== '' && isRegisteredSpaPath(router);
 }
 
-function LeafLink({
-  item,
-  depth,
-  legacyBase,
-}: {
-  item: MenuNode;
-  depth: number;
-  legacyBase: string;
-}) {
+function LeafLink({ item, depth }: { item: MenuNode; depth: number }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const target = resolveMenuTarget(item, legacyBase);
+  const target = resolveMenuTarget(item);
   const spaActive =
     target.kind === 'spa' &&
     (location.pathname === target.to || location.pathname.startsWith(`${target.to}/`));
@@ -84,13 +76,9 @@ function LeafLink({
     );
   }
 
-  if (target.kind === 'legacy' || target.kind === 'external') {
+  if (target.kind === 'external') {
     return (
-      <a
-        className="menu-link"
-        href={target.href}
-        onClick={() => recordMenuTarget(item.label, target)}
-      >
+      <a className="menu-link" href={target.href} onClick={() => recordMenuTarget(item.label, target)}>
         {inner}
       </a>
     );
@@ -99,12 +87,11 @@ function LeafLink({
   return <span className="menu-link">{inner}</span>;
 }
 
-function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; legacyBase: string }) {
-  // Módulos migrados: siempre hoja SPA, aunque IAM mande `items`.
+function Branch({ item, depth }: { item: MenuNode; depth: number }) {
   if (isMigratedSpaLeaf(item)) {
     return (
       <div className="menu-item">
-        <LeafLink item={item} depth={depth} legacyBase={legacyBase} />
+        <LeafLink item={item} depth={depth} />
       </div>
     );
   }
@@ -120,12 +107,7 @@ function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; le
         </span>
         <div className="menu-sub menu-sub-accordion">
           {children.map((child, index) => (
-            <Branch
-              key={`${depth + 1}-${index}-${child.label}`}
-              item={child}
-              depth={depth + 1}
-              legacyBase={legacyBase}
-            />
+            <Branch key={`${depth + 1}-${index}-${child.label}`} item={child} depth={depth + 1} />
           ))}
         </div>
       </div>
@@ -134,7 +116,7 @@ function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; le
 
   return (
     <div className="menu-item">
-      <LeafLink item={item} depth={depth} legacyBase={legacyBase} />
+      <LeafLink item={item} depth={depth} />
     </div>
   );
 }
@@ -142,9 +124,7 @@ function Branch({ item, depth, legacyBase }: { item: MenuNode; depth: number; le
 function RecentLink({ page }: { page: RecentPage }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const spaActive =
-    page.kind === 'spa' &&
-    (location.pathname === page.url || location.pathname.startsWith(`${page.url}/`));
+  const spaActive = location.pathname === page.url || location.pathname.startsWith(`${page.url}/`);
   const inner = (
     <>
       <span className="menu-bullet">
@@ -154,24 +134,16 @@ function RecentLink({ page }: { page: RecentPage }) {
     </>
   );
 
-  if (page.kind === 'spa') {
-    return (
-      <a
-        className={spaActive ? 'menu-link active' : 'menu-link'}
-        href={page.url}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          void navigate(page.url);
-        }}
-      >
-        {inner}
-      </a>
-    );
-  }
-
   return (
-    <a className="menu-link" href={page.url}>
+    <a
+      className={spaActive ? 'menu-link active' : 'menu-link'}
+      href={page.url}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void navigate(page.url);
+      }}
+    >
       {inner}
     </a>
   );
@@ -210,7 +182,7 @@ function RecientesSection() {
 
 function findLabelForSpaPath(items: MenuNode[], path: string): string | null {
   for (const item of items) {
-    const target = resolveMenuTarget(item, '');
+    const target = resolveMenuTarget(item);
     if (target.kind === 'spa' && target.to === path) {
       return item.label;
     }
@@ -229,7 +201,7 @@ function findLabelForSpaPath(items: MenuNode[], path: string): string | null {
 /**
  * Paridad DynamicMenu.php: Home → Recientes (Top 5) → heading Opciones → menú sesión.
  */
-export function KeenMenu({ items, legacyBase }: KeenMenuProps) {
+export function KeenMenu({ items }: KeenMenuProps) {
   const location = useLocation();
 
   useEffect(() => {
@@ -269,7 +241,7 @@ export function KeenMenu({ items, legacyBase }: KeenMenuProps) {
       </div>
 
       {items.map((item, index) => (
-        <Branch key={`0-${index}-${item.label}`} item={item} depth={0} legacyBase={legacyBase} />
+        <Branch key={`0-${index}-${item.label}`} item={item} depth={0} />
       ))}
     </>
   );

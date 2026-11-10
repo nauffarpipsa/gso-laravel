@@ -20,8 +20,10 @@ class TenantConfigTest extends TestCase
         $this->assertSame('http://192.168.10.81:8023/api/PI/Auth', $tenant->api('login'));
         $this->assertSame('http://192.168.10.81:8023/api/PI', $tenant->api('auth'));
         $this->assertSame('http://192.168.10.81:8023/api', $tenant->api('api'));
-        $this->assertSame($tenant->api('api'), $tenant->api('intercompany'));
+        $this->assertSame('http://192.168.10.81:8021/api', $tenant->api('intercompany'));
         $this->assertSame($tenant->api('api'), $tenant->api('pagos_sap'));
+        $this->assertSame($tenant->api('api'), $tenant->api('report_viewer'));
+        $this->assertSame('http://192.168.10.81:4009', $tenant->api('reservas_inv'));
         $this->assertSame('http://192.168.10.81:8002', $tenant->api('documentos'));
         $this->assertSame('http://192.168.10.81:3002/Corporativo', $tenant->api('corporativo_odata'));
         $this->assertSame('http://192.168.10.81:4002', $tenant->api('websocket'));
@@ -32,7 +34,6 @@ class TenantConfigTest extends TestCase
         $this->assertSame($tenant->api('amortizacion'), $tenant->api('reportes'));
         $this->assertSame('Procesadora Indrustrial de Plasticos', $tenant->branding()['title']);
         $this->assertSame('104', (string) ($tenant->login()['company_number'] ?? ''));
-        $this->assertSame('/CorporativoPipsa/GSO', $tenant->legacyBasePath());
     }
 
     public function test_nauffar_uses_shared_base_with_dw_and_own_websocket(): void
@@ -49,7 +50,7 @@ class TenantConfigTest extends TestCase
         $this->assertSame('http://192.168.10.81:8023/api/DW/Auth', $tenant->api('login'));
         $this->assertSame('http://192.168.10.81:8023/api/DW', $tenant->api('auth'));
         $this->assertSame('http://192.168.10.81:8023/api', $tenant->api('api'));
-        $this->assertSame($tenant->api('api'), $tenant->api('intercompany'));
+        $this->assertSame('http://192.168.10.81:8021/api', $tenant->api('intercompany'));
         $this->assertSame('http://192.168.10.80:8002', $tenant->api('documentos'));
         $this->assertSame('http://192.168.10.80:3002/Corporativo', $tenant->api('corporativo_odata'));
         $this->assertSame('http://192.168.10.80:4002', $tenant->api('websocket'));
@@ -57,7 +58,6 @@ class TenantConfigTest extends TestCase
         $this->assertSame($tenant->api('prestamos'), $tenant->api('prestamos_sap'));
         $this->assertSame('http://192.168.10.80:4005/api/', $tenant->api('amortizacion'));
         $this->assertSame($tenant->api('amortizacion'), $tenant->api('reportes'));
-        $this->assertSame('/Corporativo/GSO', $tenant->legacyBasePath());
         $this->assertSame('Nauffar Germany Doors And Windows', $tenant->branding()['title']);
         $this->assertSame('103', (string) ($tenant->login()['company_number'] ?? ''));
     }
@@ -74,7 +74,6 @@ class TenantConfigTest extends TestCase
         $this->assertSame('http://192.168.10.81:8023/api/PIMFG/Auth', $tenant->api('login'));
         $this->assertSame('http://192.168.10.81:4002', $tenant->api('websocket'));
         $this->assertSame('http://192.168.10.81:8030/api/', $tenant->api('prestamos'));
-        $this->assertSame('/CorporativoPipsa/GSO', $tenant->legacyBasePath());
         $this->assertSame('Pipsa MFG', $tenant->name());
     }
 

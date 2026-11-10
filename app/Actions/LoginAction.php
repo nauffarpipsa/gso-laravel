@@ -9,7 +9,6 @@ use App\Auth\Exceptions\AuthUnavailableException;
 use App\Auth\Exceptions\InvalidCredentialsException;
 use App\Auth\LoginContext;
 use App\Auth\MenuSorter;
-use App\Auth\MenuSpaLinker;
 use App\Auth\MenuSpaMapper;
 use App\Http\Integrations\AuthApiClient;
 use App\Tenancy\CompanyDirectory;
@@ -68,7 +67,7 @@ final class LoginAction
         }
 
         $session = $adapter->toCanonical($json, $context);
-        $menu = MenuSpaLinker::apply(MenuSpaMapper::map(MenuSorter::sort($session->menu)), $tenant);
+        $menu = MenuSpaMapper::map(MenuSorter::sort($session->menu), $tenant);
         $session = $session->withMenu($menu);
 
         $this->store->put($session, $tenant->id);

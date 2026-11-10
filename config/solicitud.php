@@ -1,0 +1,39 @@
+<?php
+
+/*
+| Solicitud intercompany (Import/Export). Reemplaza GSO/apps/import_export/solicitud/api/.env.
+| Listas separadas por coma. Overrides de impuesto: "customerCompanyId|supplierCompanyId=codigo,...".
+*/
+
+return [
+
+    /* Día calendario de filtros, fechas de documentos SAP e ids generados. */
+    'timezone' => env('SOLICITUD_TIMEZONE', 'America/Tegucigalpa'),
+
+    'currencies' => env('SOLICITUD_CURRENCIES', 'HNL,USD'),
+    'default_currency' => env('SOLICITUD_DEFAULT_CURRENCY', 'HNL'),
+
+    'sales_org_ids' => env('SOLICITUD_SALES_ORG_ID', ''),
+    'sales_order_doc_type' => env('SOLICITUD_SALES_ORDER_DOC_TYPE', '114'),
+    'default_head_sapcode' => env('SOLICITUD_DEFAULT_HEAD_SAPCODE', ''),
+    'fecha_rango_dias' => (int) env('SOLICITUD_FECHA_RANGO_DIAS', 7),
+
+    'direct_sales_tax_code' => env('SOLICITUD_DIRECT_SALES_TAX_CODE', '500'),
+    'direct_sales_tax_overrides' => env('SOLICITUD_DIRECT_SALES_TAX_OVERRIDES', ''),
+    'purchase_order_tax_code' => env('SOLICITUD_PURCHASE_ORDER_TAX_CODE', '1'),
+    'purchase_order_tax_overrides' => env('SOLICITUD_PURCHASE_ORDER_TAX_OVERRIDES', ''),
+
+    'skip_freight_head_sapcodes' => env('SOLICITUD_SKIP_FREIGHT_HEAD_SAPCODES', ''),
+    'flete_stock_id' => env('SOLICITUD_FLETE_STOCK_ID', '999996'),
+    'flete_export_stock_id' => env('SOLICITUD_FLETE_EXPORT_STOCK_ID', '999995'),
+
+    'pdf_report_name' => env('SOLICITUD_PDF_REPORT_NAME', 'Solicitud.rdl'),
+    'pdf_sub_path' => env('SOLICITUD_PDF_SUB_PATH', 'Import_Export'),
+
+    'reservas_enabled' => (bool) env('SOLICITUD_RESERVAS_ENABLED', false),
+
+    /* SAP no libera la entrega saliente al instante tras DirectSales. */
+    'outbound_wait_seconds' => (int) env('SOLICITUD_OUTBOUND_WAIT_SECONDS', 30),
+    'sap_timeout_seconds' => (int) env('SOLICITUD_SAP_TIMEOUT_SECONDS', 600),
+
+];

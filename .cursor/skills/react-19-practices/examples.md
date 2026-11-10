@@ -102,15 +102,15 @@ export function UsersScreen() {
 }
 ```
 
-## 5. Mixed menu link (SPA vs legacy, markup Keen)
+## 5. Menu link (routerLink de Auth, markup Keen)
 
 ```tsx
 import { NavLink } from 'react-router';
-import { resolveMenuTarget } from '../lib/legacyHref';
+import { resolveMenuTarget } from '../lib/menuTarget';
 import type { MenuNode } from '../types/auth';
 
-function MenuLink({ item, legacyBase }: { item: MenuNode; legacyBase: string }) {
-  const target = resolveMenuTarget(item, legacyBase);
+function MenuLink({ item }: { item: MenuNode }) {
+  const target = resolveMenuTarget(item);
   if (target.kind === 'spa') {
     return (
       <NavLink to={target.to} className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}>
@@ -118,7 +118,7 @@ function MenuLink({ item, legacyBase }: { item: MenuNode; legacyBase: string }) 
       </NavLink>
     );
   }
-  if (target.kind === 'legacy' || target.kind === 'external') {
+  if (target.kind === 'external') {
     return (
       <a className="menu-link" href={target.href}>
         <span className="menu-title">{item.label}</span>

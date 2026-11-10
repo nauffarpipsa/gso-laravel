@@ -4,7 +4,6 @@ export type MenuNode = {
   route?: string;
   path?: string;
   href?: string;
-  legacyPath?: string;
   routerLink?: string;
 };
 
@@ -47,7 +46,6 @@ export type TenantPayload = {
   authContract: string;
   apiCode?: string;
   branding: TenantBranding;
-  legacyBasePath: string;
   features: Record<string, boolean>;
   companies?: CompanyOption[];
 };

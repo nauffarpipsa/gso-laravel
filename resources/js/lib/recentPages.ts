@@ -1,14 +1,13 @@
-import type { MenuTarget } from './legacyHref';
+import type { MenuTarget } from './menuTarget';
 
 const STORAGE_KEY = 'paginasRecientes';
 const MAX_RECENT = 5;
 
 export type RecentPage = {
-  /** SPA: path `/foo`. Legacy: href absoluto o relativo bajo GSO. */
   url: string;
   titulo: string;
   fecha: string;
-  kind: 'spa' | 'legacy';
+  kind: 'spa';
 };
 
 type Listener = () => void;
@@ -41,17 +40,13 @@ function parseStored(raw: string | null): RecentPage[] {
         const url = String(row.url ?? '');
         const titulo = String(row.titulo ?? url);
         const fecha = String(row.fecha ?? '');
-        const kindRaw = row.kind;
-        const kind: 'spa' | 'legacy' =
-          kindRaw === 'spa' || kindRaw === 'legacy'
-            ? kindRaw
-            : url.startsWith('/') && !url.includes('.php')
-              ? 'spa'
-              : 'legacy';
+        if (!url.startsWith('/') || url.includes('.php')) {
+          return null;
+        }
 
-        return { url, titulo, fecha, kind };
+        return { url, titulo, fecha, kind: 'spa' as const };
       })
-      .filter((row) => row.url !== '')
+      .filter((row): row is RecentPage => row != null)
       .slice(0, MAX_RECENT);
 
     return rows.length === 0 ? EMPTY : rows;
@@ -99,7 +94,7 @@ export function subscribeRecentPages(listener: Listener): () => void {
   };
 }
 
-export function pushRecentPage(input: { url: string; titulo: string; kind: 'spa' | 'legacy' }): void {
+export function pushRecentPage(input: { url: string; titulo: string; kind: 'spa' }): void {
   const url = input.url.trim();
   const titulo = input.titulo.trim() || url;
   if (url === '' || url === '/login') {
@@ -123,15 +118,9 @@ export function pushRecentPage(input: { url: string; titulo: string; kind: 'spa'
 export function recordMenuTarget(titulo: string, target: MenuTarget): void {
   if (target.kind === 'spa') {
     pushRecentPage({ url: target.to, titulo, kind: 'spa' });
-    return;
-  }
-
-  if (target.kind === 'legacy' || target.kind === 'external') {
-    pushRecentPage({ url: target.href, titulo, kind: 'legacy' });
   }
 }
 
-/** Paridad Logout.php del GSO legado. */
 export function clearRecentPages(): void {
   if (typeof window === 'undefined') {
     return;

@@ -1,8 +1,10 @@
 <?php
 
 /**
- * URLs GSO. Auth/login llevan {code} (PI|PIMFG|DW). El resto es host compartido sin code
- * (alias de la misma URL se unen). Websocket y préstamos: host por compañía, sin code.
+ * URLs GSO. Auth/login (8023) llevan {code}/{groupCode} (PI|PIMFG|DW).
+ * Intercompany/Merchandise/SalesOrders viven en 8021 sin groupCode; no alias a 8023
+ * (8023 toma el primer segmento como groupCode y rechaza 'intercompany').
+ * Websocket y préstamos: host por compañía, sin code.
  */
 
 return [
@@ -21,7 +23,9 @@ return [
         'login' => '{base}/Auth',
         'auth' => '{base}',
         'api' => env('GSO_API', 'http://192.168.10.81:8023/api'),
+        'intercompany' => env('GSO_API_INTERCOMPANY') ?: 'http://192.168.10.81:8021/api',
         'combinaciones_sap' => 'http://192.168.10.81:8023/api/Combination/',
+        'reservas_inv' => 'http://192.168.10.81:4009',
     ],
 
     /*
@@ -29,9 +33,7 @@ return [
     */
     'aliases' => [
         'pagos_sap' => 'api',
-        'intercompany' => 'api',
         'report_viewer' => 'api',
-        'reservas_inv' => 'api',
         'prestamos_sap' => 'prestamos',
         'catalogos_bancos' => 'prestamos',
         'reportes' => 'amortizacion',

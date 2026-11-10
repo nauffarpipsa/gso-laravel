@@ -2,6 +2,7 @@
 
 namespace App\Auth\Adapters;
 
+use App\Auth\AccessTokenExpiry;
 use App\Auth\CanonicalSession;
 use App\Auth\Contracts\AuthResponseAdapter;
 use App\Auth\LoginContext;
@@ -57,9 +58,12 @@ final class PipsaAuthAdapter implements AuthResponseAdapter
         $indexes = PermissionIndexer::index($permissions);
         $userName = (string) ($dr['userName'] ?? $dr['name'] ?? $context->user);
         $token = isset($dr['token']) ? (string) $dr['token'] : null;
+        $refreshToken = isset($dr['refreshToken']) ? (string) $dr['refreshToken'] : null;
+        $user = $dr;
+        unset($user['password'], $user['token'], $user['refreshToken']);
 
         return new CanonicalSession(
-            user: $dr,
+            user: $user,
             menu: $menu,
             permissions: $permissions,
             userName: $userName,
@@ -77,6 +81,8 @@ final class PipsaAuthAdapter implements AuthResponseAdapter
             permissionById: $indexes['byId'],
             permissionButtonsByFatherId: $indexes['buttonsByFather'],
             permissionPathActive: $indexes['pathActive'],
+            refreshToken: $refreshToken !== '' ? $refreshToken : null,
+            tokenExpiresAt: $token !== null && $token !== '' ? AccessTokenExpiry::fromJwt($token) : null,
         );
     }
 }

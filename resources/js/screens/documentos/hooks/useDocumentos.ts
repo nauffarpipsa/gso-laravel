@@ -1,6 +1,6 @@
-import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../../lib/api';
+import { apiErrorMessage } from '../../../lib/apiError';
 import { isPendingRow, todayIso } from '../lib/documentoStatus';
 import type { DocumentoRow } from '../lib/types';
 
@@ -12,17 +12,6 @@ export type DocumentosFilters = {
   onlyPending: boolean;
   limit: number;
 };
-
-function messageFromError(error: unknown): string {
-  if (isAxiosError(error)) {
-    const data = error.response?.data as { message?: string } | undefined;
-    if (data?.message != null && data.message !== '') {
-      return data.message;
-    }
-  }
-
-  return 'No fue posible cargar los documentos';
-}
 
 export function useDocumentos(paused: boolean, enabled = true) {
   const [filters, setFilters] = useState<DocumentosFilters>({
@@ -59,7 +48,7 @@ export function useDocumentos(paused: boolean, enabled = true) {
       if (signal?.aborted) {
         return;
       }
-      setError(messageFromError(err));
+      setError(apiErrorMessage(err, 'No fue posible cargar los documentos'));
     } finally {
       if (!signal?.aborted) {
         setLoading(false);

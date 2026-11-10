@@ -1,3 +1,5 @@
+@import './syncfusion.css';
+
 /* Overrides GSO sobre Keen/Bootstrap. No usar Tailwind: su reset rompe el tema. */
 
 /* Keen asume body > #kt_app_root. El SPA intercala #root y el footer sube si hay poco contenido. */

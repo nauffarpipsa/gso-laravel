@@ -34,10 +34,12 @@ final class SessionController extends Controller
         $seconds = $request->timeoutSeconds();
         $this->store->putIdleSeconds($seconds);
 
-        return response()->json([
-            'data' => [
-                'idle_seconds' => $seconds,
-            ],
-        ]);
+        return response()
+            ->json([
+                'data' => [
+                    'idle_seconds' => $seconds,
+                ],
+            ])
+            ->cookie($this->store->idleCookie($seconds));
     }
 }

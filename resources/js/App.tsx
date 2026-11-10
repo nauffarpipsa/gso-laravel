@@ -42,6 +42,39 @@ const HomologacionAfiliadasScreen = lazy(async () => {
   return { default: mod.HomologacionAfiliadasScreen };
 });
 
+const IntercompanyScreen = lazy(async () => {
+  const mod = await import('./screens/intercompany/IntercompanyScreen');
+
+  return { default: mod.IntercompanyScreen };
+});
+
+const NuevaSolicitudScreen = lazy(async () => {
+  const mod = await import('./screens/intercompany/NuevaSolicitudScreen');
+
+  return { default: mod.NuevaSolicitudScreen };
+});
+
+const DesdePedidoScreen = lazy(async () => {
+  const mod = await import('./screens/intercompany/DesdePedidoScreen');
+
+  return { default: mod.DesdePedidoScreen };
+});
+
+const SolicitudDetalleScreen = lazy(async () => {
+  const mod = await import('./screens/intercompany/SolicitudDetalleScreen');
+
+  return { default: mod.SolicitudDetalleScreen };
+});
+
+function ScreenFallback({ label }: { label: string }) {
+  return (
+    <div className="d-flex flex-column flex-center py-20">
+      <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
+      <span className="text-muted mt-3">Cargando {label}…</span>
+    </div>
+  );
+}
+
 function GuardedLayout() {
   const session = useAuthStore((s) => s.session);
   const location = useLocation();
@@ -119,14 +152,7 @@ export function App() {
           <Route
             path="/documentos"
             element={
-              <Suspense
-                fallback={
-                  <div className="d-flex flex-column flex-center py-20">
-                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
-                    <span className="text-muted mt-3">Cargando documentos…</span>
-                  </div>
-                }
-              >
+              <Suspense fallback={<ScreenFallback label="documentos" />}>
                 <DocumentosScreen />
               </Suspense>
             }
@@ -140,14 +166,7 @@ export function App() {
           <Route
             path="/homologacion-intercompany"
             element={
-              <Suspense
-                fallback={
-                  <div className="d-flex flex-column flex-center py-20">
-                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
-                    <span className="text-muted mt-3">Cargando homologación…</span>
-                  </div>
-                }
-              >
+              <Suspense fallback={<ScreenFallback label="homologación" />}>
                 <HomologacionIntercompanyScreen />
               </Suspense>
             }
@@ -155,14 +174,7 @@ export function App() {
           <Route
             path="/contribucion-producto"
             element={
-              <Suspense
-                fallback={
-                  <div className="d-flex flex-column flex-center py-20">
-                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
-                    <span className="text-muted mt-3">Cargando contribución…</span>
-                  </div>
-                }
-              >
+              <Suspense fallback={<ScreenFallback label="contribución" />}>
                 <ContribucionProductoScreen />
               </Suspense>
             }
@@ -170,14 +182,7 @@ export function App() {
           <Route
             path="/contribucion-categorias"
             element={
-              <Suspense
-                fallback={
-                  <div className="d-flex flex-column flex-center py-20">
-                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
-                    <span className="text-muted mt-3">Cargando categorías…</span>
-                  </div>
-                }
-              >
+              <Suspense fallback={<ScreenFallback label="categorías" />}>
                 <ContribucionCategoriasScreen />
               </Suspense>
             }
@@ -185,15 +190,40 @@ export function App() {
           <Route
             path="/homologacion-afiliadas"
             element={
-              <Suspense
-                fallback={
-                  <div className="d-flex flex-column flex-center py-20">
-                    <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
-                    <span className="text-muted mt-3">Cargando afiliadas…</span>
-                  </div>
-                }
-              >
+              <Suspense fallback={<ScreenFallback label="afiliadas" />}>
                 <HomologacionAfiliadasScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/intercompany"
+            element={
+              <Suspense fallback={<ScreenFallback label="solicitudes" />}>
+                <IntercompanyScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/intercompany/nueva"
+            element={
+              <Suspense fallback={<ScreenFallback label="nueva solicitud" />}>
+                <NuevaSolicitudScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/intercompany/desde-pedido"
+            element={
+              <Suspense fallback={<ScreenFallback label="solicitud desde pedido" />}>
+                <DesdePedidoScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/intercompany/:id"
+            element={
+              <Suspense fallback={<ScreenFallback label="solicitud" />}>
+                <SolicitudDetalleScreen />
               </Suspense>
             }
           />

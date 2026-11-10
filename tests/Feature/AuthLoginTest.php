@@ -2,11 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Auth\CanonicalSessionStore;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AuthLoginTest extends TestCase
 {
+    private function jwt(int $exp): string
+    {
+        $header = rtrim(strtr(base64_encode('{"alg":"none"}'), '+/', '-_'), '=');
+        $payload = rtrim(strtr(base64_encode((string) json_encode(['exp' => $exp])), '+/', '-_'), '=');
+
+        return $header.'.'.$payload.'.x';
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -18,6 +27,8 @@ class AuthLoginTest extends TestCase
                 'userName' => 'jperez',
                 'employeeCode' => 'E1',
                 'token' => 'secret-token',
+                'refreshToken' => 'refresh-1',
+                'password' => 'secret',
                 'menu' => [
                     ['label' => 'Opciones', 'items' => []],
                     ['label' => 'Import/Export', 'items' => []],
@@ -75,6 +86,7 @@ class AuthLoginTest extends TestCase
             ->assertJsonPath('data.session.menu.0.label', 'Dashboard');
 
         $this->assertStringNotContainsString('secret-token', $response->getContent());
+        $this->assertStringNotContainsString('refresh-1', $response->getContent());
 
         Http::assertSent(function ($request) {
             return $request['userName'] === 'jperez'
@@ -108,6 +120,43 @@ class AuthLoginTest extends TestCase
             ->assertJsonPath('message', 'Usuario o clave incorrectos');
     }
 
+    public function test_refreshes_access_token_when_it_is_about_to_expire(): void
+    {
+        $payload = $this->pipsaSuccessPayload();
+        $payload['dataResult']['token'] = $this->jwt(time() - 10);
+        $payload['dataResult']['refreshToken'] = 'refresh-1';
+
+        Http::fake([
+            '*Auth/refresh' => Http::response([
+                'statusResult' => true,
+                'dataResult' => [
+                    'token' => 'new-access',
+                    'refreshToken' => 'refresh-1',
+                ],
+            ], 200),
+            '*8023/api/*/Auth' => Http::response($payload, 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ])->assertOk();
+
+        $this->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonMissingPath('data.session.token')
+            ->assertJsonMissingPath('data.session.refreshToken');
+
+        Http::assertSent(function ($request) {
+            return str_ends_with($request->url(), '/Auth/refresh')
+                && $request['refreshToken'] === 'refresh-1';
+        });
+    }
+
     public function test_me_requires_session(): void
     {
         $this->getJson('/api/auth/me')
@@ -118,6 +167,7 @@ class AuthLoginTest extends TestCase
     public function test_logout_clears_session(): void
     {
         Http::fake([
+            '*Auth/logout' => Http::response(['message' => 'Sesión cerrada exitosamente'], 200),
             '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
         ]);
 
@@ -131,6 +181,11 @@ class AuthLoginTest extends TestCase
         ])->assertOk();
 
         $this->postJson('/api/auth/logout')->assertOk();
+
+        Http::assertSent(function ($request) {
+            return str_ends_with($request->url(), '/Auth/logout')
+                && $request->hasHeader('Authorization', 'Bearer secret-token');
+        });
         $this->getJson('/api/auth/me')->assertUnauthorized();
     }
 
@@ -261,6 +316,40 @@ class AuthLoginTest extends TestCase
 
         $this->putJson('/api/session/timeout', ['timeout_minutes' => 61])->assertUnprocessable();
         $this->putJson('/api/session/timeout', ['timeout_minutes' => 0])->assertUnprocessable();
+    }
+
+    public function test_session_timeout_preference_survives_logout(): void
+    {
+        Http::fake([
+            '*Auth/logout' => Http::response(['message' => 'Sesión cerrada exitosamente'], 200),
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $credentials = [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'Pipsa',
+            'country' => 'HN',
+            'companyCode' => 'PIP',
+            'applicationId' => '1',
+        ];
+
+        $this->postJson('/api/auth/login', $credentials)->assertOk();
+
+        $this->putJson('/api/session/timeout', ['timeout_minutes' => 1])
+            ->assertOk()
+            ->assertPlainCookie(CanonicalSessionStore::IDLE_COOKIE, '60');
+
+        $this->postJson('/api/auth/logout')->assertOk();
+
+        $this->withCredentials();
+        $this->withUnencryptedCookie(CanonicalSessionStore::IDLE_COOKIE, '60');
+
+        $this->postJson('/api/auth/login', $credentials)->assertOk();
+
+        $this->postJson('/api/session/ping')
+            ->assertOk()
+            ->assertJsonPath('data.idle_seconds', 60);
     }
 
     public function test_countries_proxies_catalog(): void

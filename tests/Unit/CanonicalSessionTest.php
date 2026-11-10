@@ -10,7 +10,7 @@ class CanonicalSessionTest extends TestCase
     public function test_client_array_omits_token(): void
     {
         $session = new CanonicalSession(
-            user: ['userName' => 'jperez', 'token' => 'secret-token'],
+            user: ['userName' => 'jperez', 'token' => 'secret-token', 'password' => 'secret', 'refreshToken' => 'refresh-1'],
             menu: [],
             permissions: [],
             userName: 'jperez',
@@ -19,12 +19,17 @@ class CanonicalSessionTest extends TestCase
             email: null,
             token: 'secret-token',
             context: ['companyNumber' => '104'],
+            refreshToken: 'refresh-1',
         );
 
         $client = $session->toClientArray();
         $this->assertArrayNotHasKey('token', $client);
+        $this->assertArrayNotHasKey('refreshToken', $client);
         $this->assertArrayNotHasKey('token', $client['user']);
+        $this->assertArrayNotHasKey('password', $client['user']);
+        $this->assertArrayNotHasKey('refreshToken', $client['user']);
         $this->assertSame('secret-token', $session->toArray()['token']);
+        $this->assertSame('refresh-1', $session->toArray()['refreshToken']);
     }
 
     public function test_from_array_roundtrip(): void

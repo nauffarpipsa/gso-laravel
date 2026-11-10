@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class DocumentosClient
@@ -137,11 +138,11 @@ final class DocumentosClient
 
     public function streamPdf(string $relativePath): StreamedResponse
     {
-        $clean = $this->sanitizeRelativePath($relativePath);
-        $url = rtrim($this->tenant->api('corporativo_odata'), '/').'/'.$clean;
+        $clean = $this->sanitizePdfPath($relativePath);
+        $url = rtrim($this->tenant->api('corporativo_odata'), '/').'/'.$this->encodePath($clean);
 
         try {
-            $response = $this->http()->timeout(60)->get($url);
+            $response = $this->http()->withOptions(['stream' => true])->get($url);
         } catch (ConnectionException $e) {
             throw new RuntimeException('No fue posible obtener el PDF', 0, $e);
         }
@@ -150,14 +151,23 @@ final class DocumentosClient
             throw new RuntimeException('No fue posible obtener el PDF');
         }
 
-        $contentType = $response->header('Content-Type') ?: 'application/pdf';
-        $body = $response->body();
+        $body = $response->toPsrResponse()->getBody();
+        $head = $body->read(5);
+        if ($head !== '%PDF-') {
+            throw new RuntimeException('El archivo solicitado no es un PDF válido');
+        }
 
-        return response()->streamDownload(function () use ($body): void {
-            echo $body;
-        }, basename($clean) !== '' ? basename($clean) : 'documento.pdf', [
-            'Content-Type' => $contentType,
-        ], 'inline');
+        return response()->stream(function () use ($body, $head): void {
+            echo $head;
+            while (! $body->eof()) {
+                echo $body->read(8192);
+            }
+        }, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, basename($clean)),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     private function http(): PendingRequest
@@ -236,15 +246,27 @@ final class DocumentosClient
         return false;
     }
 
-    private function sanitizeRelativePath(string $path): string
+    /**
+     * Solo rutas relativas ASCII que terminan en .pdf; sin `..`, `%`, `?` ni `#`.
+     */
+    private function sanitizePdfPath(string $path): string
     {
         $clean = str_replace('\\', '/', trim($path));
         $clean = preg_replace('#^\./#', '', $clean) ?? $clean;
         $clean = ltrim($clean, '/');
-        if ($clean === '' || str_contains($clean, '..')) {
+
+        $valid = preg_match('#^[A-Za-z0-9_\-./ ()]+\.pdf$#i', $clean) === 1
+            && ! str_contains($clean, '..')
+            && ! str_contains($clean, '//');
+        if (! $valid) {
             throw new RuntimeException('Ruta de PDF inválida');
         }
 
         return $clean;
+    }
+
+    private function encodePath(string $path): string
+    {
+        return implode('/', array_map('rawurlencode', explode('/', $path)));
     }
 }

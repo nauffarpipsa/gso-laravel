@@ -30,6 +30,8 @@ final class CanonicalSession
         public readonly array $permissionById = [],
         public readonly array $permissionButtonsByFatherId = [],
         public readonly array $permissionPathActive = [],
+        public readonly ?string $refreshToken = null,
+        public readonly ?int $tokenExpiresAt = null,
     ) {}
 
     /**
@@ -71,6 +73,8 @@ final class CanonicalSession
             permissionById: $permissionById,
             permissionButtonsByFatherId: $buttons,
             permissionPathActive: $pathActive,
+            refreshToken: isset($data['refreshToken']) ? (string) $data['refreshToken'] : null,
+            tokenExpiresAt: is_numeric($data['tokenExpiresAt'] ?? null) ? (int) $data['tokenExpiresAt'] : null,
         );
     }
 
@@ -92,6 +96,28 @@ final class CanonicalSession
             permissionById: $this->permissionById,
             permissionButtonsByFatherId: $this->permissionButtonsByFatherId,
             permissionPathActive: $this->permissionPathActive,
+            refreshToken: $this->refreshToken,
+            tokenExpiresAt: $this->tokenExpiresAt,
+        );
+    }
+
+    public function withTokens(string $token, ?string $refreshToken, ?int $tokenExpiresAt): self
+    {
+        return new self(
+            user: $this->user,
+            menu: $this->menu,
+            permissions: $this->permissions,
+            userName: $this->userName,
+            employeeCode: $this->employeeCode,
+            department: $this->department,
+            email: $this->email,
+            token: $token,
+            context: $this->context,
+            permissionById: $this->permissionById,
+            permissionButtonsByFatherId: $this->permissionButtonsByFatherId,
+            permissionPathActive: $this->permissionPathActive,
+            refreshToken: $refreshToken,
+            tokenExpiresAt: $tokenExpiresAt,
         );
     }
 
@@ -103,9 +129,9 @@ final class CanonicalSession
     public function toClientArray(): array
     {
         $data = $this->toArray();
-        unset($data['token']);
+        unset($data['token'], $data['refreshToken'], $data['tokenExpiresAt']);
         if (isset($data['user']) && is_array($data['user'])) {
-            unset($data['user']['token']);
+            unset($data['user']['token'], $data['user']['refreshToken'], $data['user']['password']);
         }
 
         return $data;
@@ -133,6 +159,8 @@ final class CanonicalSession
             'permissionById' => $this->permissionById,
             'permissionButtonsByFatherId' => $this->permissionButtonsByFatherId,
             'permissionPathActive' => $this->permissionPathActive,
+            'refreshToken' => $this->refreshToken,
+            'tokenExpiresAt' => $this->tokenExpiresAt,
         ];
     }
 }

@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\LoginAction;
+use App\Actions\LogoutAction;
 use App\Auth\CanonicalSessionStore;
 use App\Auth\Exceptions\AuthUnavailableException;
 use App\Auth\Exceptions\InvalidCredentialsException;
-use App\Auth\MenuSpaLinker;
 use App\Auth\MenuSpaMapper;
 use App\Http\Controllers\Controller;
 use App\Http\Integrations\AuthApiClient;
@@ -27,6 +27,7 @@ final class AuthController extends Controller
         private readonly CanonicalSessionStore $store,
         private readonly AuthApiClient $authApi,
         private readonly LoginAction $loginAction,
+        private readonly LogoutAction $logoutAction,
     ) {}
 
     public function bootstrap(): JsonResponse
@@ -105,7 +106,7 @@ final class AuthController extends Controller
             ], 401);
         }
 
-        $menu = MenuSpaLinker::apply(MenuSpaMapper::map($session->menu), $this->tenant);
+        $menu = MenuSpaMapper::map($session->menu, $this->tenant);
         $session = $session->withMenu($menu);
 
         return response()->json([
@@ -118,7 +119,7 @@ final class AuthController extends Controller
 
     public function logout(): JsonResponse
     {
-        $this->store->forget();
+        $this->logoutAction->execute();
 
         return response()->json(['data' => true]);
     }
@@ -134,7 +135,6 @@ final class AuthController extends Controller
             'authContract' => $tenant->authContract(),
             'apiCode' => $tenant->apiCode(),
             'branding' => $tenant->branding(),
-            'legacyBasePath' => $tenant->legacyBasePath(),
             'features' => $tenant->features(),
         ];
     }

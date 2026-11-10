@@ -10,7 +10,7 @@ class RoleApiTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function loginPayload(): array
+    private function loginPayload(string $screen = 'Roles'): array
     {
         return [
             'statusResult' => true,
@@ -18,16 +18,16 @@ class RoleApiTest extends TestCase
                 'userName' => 'jperez',
                 'employeeCode' => 'E1',
                 'token' => 'secret-token',
-                'menu' => [],
+                'menu' => [['label' => 'Configuraciones', 'items' => [['label' => $screen]]]],
                 'permissions' => [],
             ],
         ];
     }
 
-    private function login(): void
+    private function login(string $screen = 'Roles'): void
     {
         Http::fake([
-            '*8023/api/*/Auth' => Http::response($this->loginPayload(), 200),
+            '*8023/api/*/Auth' => Http::response($this->loginPayload($screen), 200),
         ]);
 
         $this->postJson('/api/auth/login', [
@@ -43,6 +43,18 @@ class RoleApiTest extends TestCase
     public function test_roles_index_requires_session(): void
     {
         $this->getJson('/api/roles')->assertUnauthorized();
+    }
+
+    public function test_roles_and_permissions_deny_user_without_roles_screen(): void
+    {
+        $this->login('Documentos');
+
+        $this->getJson('/api/roles')->assertForbidden();
+        $this->postJson('/api/roles', [])->assertForbidden();
+        $this->putJson('/api/roles', [])->assertForbidden();
+        $this->getJson('/api/permissions?idApplication=1')->assertForbidden();
+        $this->postJson('/api/permissions', [])->assertForbidden();
+        $this->putJson('/api/permissions', [])->assertForbidden();
     }
 
     public function test_roles_index_proxies_auth_api(): void

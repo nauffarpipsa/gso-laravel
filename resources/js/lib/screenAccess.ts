@@ -1,4 +1,4 @@
-import { resolveMenuTarget } from './legacyHref';
+import { resolveMenuTarget } from './menuTarget';
 import type { CanonicalSession, MenuNode } from '../types/auth';
 
 const PATH_ALIASES: Record<string, string[]> = {
@@ -20,11 +20,12 @@ const PATH_ALIASES: Record<string, string[]> = {
     '/homologacion-afiliadas',
     'apps/import_export/affiliate_homologation/index.php',
   ],
+  '/intercompany': ['/intercompany', 'apps/import_export/solicitud/index.php'],
 };
 
 function menuHasSpaRoute(items: MenuNode[], screen: string): boolean {
   for (const item of items) {
-    const target = resolveMenuTarget(item, '');
+    const target = resolveMenuTarget(item);
     if (target.kind === 'spa' && target.to === screen) {
       return true;
     }

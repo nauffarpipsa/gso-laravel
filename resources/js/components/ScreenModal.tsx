@@ -1,20 +1,25 @@
 import type { ReactNode } from 'react';
-import { KeenIcon } from '../../../components/KeenIcon';
+import { KeenIcon } from './KeenIcon';
 
 type ScreenModalProps = {
-  title: string;
-  size?: 'md' | 'xl';
+  title: ReactNode;
+  size?: 'md' | 'lg' | 'xl';
+  scrollable?: boolean;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
 };
 
-export function ScreenModal({ title, size = 'md', onClose, footer, children }: ScreenModalProps) {
-  const dialogClass = size === 'xl' ? 'modal-dialog modal-dialog-centered modal-xl' : 'modal-dialog modal-dialog-centered';
+const DIALOG_SIZE: Record<NonNullable<ScreenModalProps['size']>, string> = {
+  md: '',
+  lg: ' modal-lg',
+  xl: ' modal-xl',
+};
 
+export function ScreenModal({ title, size = 'md', scrollable = false, onClose, footer, children }: ScreenModalProps) {
   return (
     <div className="modal fade show d-block" tabIndex={-1} role="dialog" style={{ backgroundColor: 'rgba(0,0,0,.5)' }}>
-      <div className={dialogClass}>
+      <div className={`modal-dialog modal-dialog-centered${scrollable ? ' modal-dialog-scrollable' : ''}${DIALOG_SIZE[size]}`}>
         <div className="modal-content">
           <div className="modal-header">
             <h2 className="fw-bold">{title}</h2>

@@ -125,11 +125,11 @@ export function LoginScreen() {
           },
           {
             id: 'nauffar',
-            name: 'Nauffar Germany Doors And Windows',
+            name: 'Nauffar Germany Doors And Windows SA',
             authContract: 'pipsa',
             apiCode: 'DW',
             branding: {
-              title: 'Nauffar Germany Doors And Windows',
+              title: 'Nauffar Germany Doors And Windows SA',
               hero_class: 'nauffar',
               logo_asset: 'NauffarLogin.png',
             },

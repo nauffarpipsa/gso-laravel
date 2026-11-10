@@ -19,7 +19,7 @@ gso-laravel/resources/js/
   lib/
     api.ts
     keen.ts
-    legacyHref.ts
+    menuTarget.ts
     menuIcons.ts
     syncfusion.ts
   types/
@@ -57,7 +57,7 @@ Default to classic hooks (`useState`, `useEffect`, `useMemo` only when needed). 
 1. Login form → `POST /api/login` (BFF) → store canonical session in memory + cookie session.
 2. Bootstrap on load: `GET /api/me` or equivalent; redirect to login if 401.
 3. Heartbeat: ping idle endpoint / activity listener; on 401 redirect (parity with 20 min legacy).
-4. Logout: `POST /api/logout` then clear store; legacy bridge handled server-side.
+4. Logout: `POST /api/auth/logout` then clear store.
 
 ## Permissions
 
@@ -75,10 +75,10 @@ path → stable key (e.g. btn_add_user)
 - All baseURL = `/` or empty (same origin).
 - Include CSRF: Laravel Sanctum SPA (`/sanctum/csrf-cookie` then credentials).
 
-## Routing and strangler menu
+## Routing
 
-- SPA routes for migrated modules (`/solicitudes`, `/users`).
-- Legacy: `<a href={legacyBase + '/apps/...'}>` or `window.location` — full page to GSO PHP.
+- SPA routes for migrated modules (`/documentos`, `/roles`, `/intercompany`).
+- El menú abre el `routerLink` de Auth (`resolveMenuTarget` en `menuTarget.ts`).
 - Filter menu by `tenant.features` (e.g. hide solicitud when `nauffar`).
 
 ## Syncfusion React

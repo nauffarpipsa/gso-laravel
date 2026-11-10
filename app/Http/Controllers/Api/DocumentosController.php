@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Auth\CanonicalSession;
 use App\Auth\CanonicalSessionStore;
-use App\Auth\ScreenGate;
 use App\Http\Controllers\Controller;
 use App\Http\Integrations\DocumentosClient;
 use App\Http\Requests\AuthorizeDocumentoRequest;
@@ -29,7 +28,7 @@ final class DocumentosController extends Controller
     public function index(ListDocumentosRequest $request): JsonResponse
     {
         $this->ensureFeature();
-        $session = $this->requireScreen();
+        $session = $this->requireSession();
         $filters = $request->filters();
         $country = (string) ($session->context['country'] ?? '');
         $company = (string) ($session->context['company'] ?? '');
@@ -60,7 +59,6 @@ final class DocumentosController extends Controller
     public function authorizeDocument(AuthorizeDocumentoRequest $request, string $id): JsonResponse
     {
         $this->ensureFeature();
-        $this->requireScreen();
         $payload = $request->validated();
 
         try {
@@ -89,7 +87,6 @@ final class DocumentosController extends Controller
     public function refuse(RefuseDocumentoRequest $request, string $id): JsonResponse
     {
         $this->ensureFeature();
-        $this->requireScreen();
         $payload = $request->validated();
 
         try {
@@ -112,10 +109,9 @@ final class DocumentosController extends Controller
     public function uploadPdf(UploadDocumentoPdfRequest $request, string $id): JsonResponse
     {
         $this->ensureFeature();
-        $this->requireScreen();
         $file = $request->file('pdf_file');
         if ($file === null) {
-            return response()->json(['message' => 'No se recibió ningún archivo'], 422);
+            return response()->json(['message' => 'No se recibiÃ³ ningÃºn archivo'], 422);
         }
 
         try {
@@ -130,7 +126,6 @@ final class DocumentosController extends Controller
     public function pdf(Request $request): StreamedResponse|JsonResponse
     {
         $this->ensureFeature();
-        $this->requireScreen();
         $path = trim((string) $request->query('path', ''));
         if ($path === '') {
             return response()->json(['message' => 'Ruta de PDF requerida'], 422);
@@ -148,16 +143,6 @@ final class DocumentosController extends Controller
         if (! $this->tenant->feature('autorizaciones')) {
             abort(404);
         }
-    }
-
-    private function requireScreen(): CanonicalSession
-    {
-        $session = $this->requireSession();
-        if (! ScreenGate::allows($session, '/documentos')) {
-            abort(403, 'No tiene permiso para esta vista');
-        }
-
-        return $session;
     }
 
     private function requireSession(): CanonicalSession

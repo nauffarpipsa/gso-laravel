@@ -99,7 +99,6 @@ final class Tenant
         $loginMap = [
             'LOGIN_DOMAIN' => 'login.domain',
             'LOGIN_COMPANY_NUMBER' => 'login.company_number',
-            'GSO_LEGACY_PATH' => 'login.legacy_base_path',
         ];
         foreach ($loginMap as $envKey => $dot) {
             $value = env($envKey);
@@ -264,18 +263,6 @@ final class Tenant
         $raw = $this->get('login', []);
 
         return is_array($raw) ? $raw : [];
-    }
-
-    public function legacyBasePath(): string
-    {
-        $path = trim((string) $this->get('login.legacy_base_path', ''));
-        if ($path === '') {
-            throw new RuntimeException(
-                "Falta login.legacy_base_path en config/tenants/{$this->id}.php (o GSO_LEGACY_PATH en .env)"
-            );
-        }
-
-        return $path;
     }
 
     private function interpolate(string $template, string $code, string $base): string

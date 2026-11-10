@@ -19,13 +19,14 @@ Memorias de arquitectura/auth del legado viven también en Engram `CorporativoPi
 
 ## Stack
 
+- PHP **8.4.27** (WAMP `8.4.27.1`) hasta fin de soporte de la rama 8.4. No volver a 8.3.x.
 - Un deploy = `APP_TENANT` (`pipsa` \| `PIMFG` \| `nauffar`). Auth unificado a `CanonicalSession` (contrato Pipsa). Login elige compañía; `{code}` de Auth es `PI`, `PIMFG` o `DW`.
-- URLs en `config/gso-apis.php`. `{code}` (`PI` \| `DW`) solo en Auth/catálogo. El resto es host sin code; alias si la URL es la misma.
+- URLs en `config/gso-apis.php`. `{code}`/`{groupCode}` (`PI` \| `PIMFG` \| `DW`) solo en Auth 8023. Intercompany es 8021 sin code (`GSO_API_INTERCOMPANY`); el grupo del login va en query `companyGroup`. No aliasar intercompany a 8023.
 - Websocket de sesiones y módulo de préstamos siguen con host distinto.
 - Laravel no persiste negocio: proxy HTTP a APIs .NET/Nest/SAP.
 - El navegador solo llama `/api/*`. El token del Auth API no se envía al SPA.
 - Idle 20 min (`config/gso.php`), paridad con `validar_sesion.php`.
-- Menú mixto: rutas SPA + enlaces a `tenant.legacyBasePath`.
+- Menú: `routerLink` de Auth. Sin enlace al GSO PHP.
 - Migración **un módulo por sesión** (rama `dev`): ver `docs/migration.md`. No saturar un chat con el backlog.
 - SPA React: **arquitectura de pantallas** (`resources/js/screens/{nombre}/`). Una carpeta por pantalla; lo privado no se comparte.
 - No publicar a GitHub hasta que lo pidan.

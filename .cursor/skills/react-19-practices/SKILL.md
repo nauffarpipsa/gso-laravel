@@ -23,7 +23,7 @@ Read [reference.md](reference.md) for React 19 / TS detail. Read [examples.md](e
 - New screens under `resources/js/screens/{nombre}/`
 - Layouts, shared hooks, stores under `resources/js`
 - Syncfusion React grids/inputs
-- Auth UI, permission checks, mixed menu (React route vs `/GSO/...` legacy)
+- Auth UI, permission checks, menú con `routerLink` de Auth
 - Session heartbeat / WebSocket client port from legacy GSO
 
 Do **not** use for Laravel PHP (use `laravel-oop-practices`) or Engram (use `engram-persist`).
@@ -34,7 +34,7 @@ Do **not** use for Laravel PHP (use `laravel-oop-practices`) or Engram (use `eng
 2. **TypeScript strict** — `strict: true`; no `any` unless isolated and commented; shared types in `resources/js/types/`.
 3. **Data via BFF** — `axios`/`fetch` to same-origin `/api/...` with Sanctum cookies (`withCredentials` / XSRF). Never embed `192.168.*` or `api_base` URLs in the SPA.
 4. **State** — React Context or Zustand for session/menu/permissions; avoid Redux unless complexity demands it.
-5. **Routing** — React Router; menu items either SPA paths or full legacy paths under `tenant.legacyBasePath` / `/GSO/...`.
+5. **Routing** — React Router. El menú abre el `routerLink` de Auth. No hay enlace al GSO PHP.
 6. **Permissions** — `usePermission(path)` reading canonical session indexes (`typeId` 1 screen / 2 button); hide buttons, do not rely on obscurity.
 7. **Keen is the look** — markup and classes from the GSO HTML edition (`app-*`, `menu-link`, `btn`, `ki-duotone`, `data-kt-*`). Do **not** use Tailwind (it resets Bootstrap/Keen). Do **not** use Metronic React.
 8. **Keen JS only for the shell** — `KTDrawer` / `KTMenu` / `KTScroll` / `KTToggle` / `KTThemeMode` after paint (`useLayoutEffect` + `initKeenShell`). Keep `AppLayout` around `<Outlet />` so header/sidebar are not remounted. Bundles load in Blade **before** `@vite` (so toggle/theme exist when React mounts).

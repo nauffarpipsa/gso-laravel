@@ -37,8 +37,8 @@ Do **not** use this skill for React/SPA work (use `react-19-practices`) or Engra
 3. **Integrations own HTTP** — classes under `app/Http/Integrations/` use `Http::` with timeouts; URLs from `tenant()->api(...)` or overlay `.env`, never hardcode IPs in controllers.
 4. **No business Eloquent** — SQLite/local DB only for sessions/cache/jobs. Domain data stays in external APIs.
 5. **Auth unificado** — un solo `PipsaAuthAdapter`. URLs desde `config/gso-apis.php` + `tenant()->apiCode()` (`PI`/`PIMFG`/`DW`); never hardcode `/api/PI` in controllers.
-6. **Tenancy fail-fast** — required tenant fields (`APP_TENANT`, `api_code`, `auth.contract`, `legacy_base_path`, API URLs) throw if missing. No silent default to `pipsa` / `/GSO` / `''`. Feature flags may default off.
-7. **PSR-12 + Pint + PHP 8.3** — typed properties, `readonly` value objects where useful, return types everywhere.
+6. **Tenancy fail-fast** — required tenant fields (`APP_TENANT`, `api_code`, `auth.contract`, API URLs) throw if missing. No silent default to `pipsa` / `''`. Feature flags may default off.
+7. **PSR-12 + Pint + PHP 8.4** — typed properties, `readonly` value objects where useful, return types everywhere. Runtime: 8.4.27 (WAMP `8.4.27.1`) until 8.4 security EOL.
 8. **Tests** — Feature: route + `Http::fake`. Unit: adapters/indexers without bootstrapping HTTP. Mirror [`tests/Unit/AuthAdaptersTest.php`](../../../gso-laravel/tests/Unit/AuthAdaptersTest.php).
 9. **Secrets** — only `.env`; license keys and tokens never committed. Persist durable decisions with `engram-persist` (no secrets).
 
@@ -61,7 +61,7 @@ Do **not** use this skill for React/SPA work (use `react-19-practices`) or Engra
 | Fat controller with SAP payload building | Action + Integration |
 | `mysqli`/`curl_*` in Laravel | `Http::` Integration |
 | Eloquent “por si acaso” for solicitud/préstamos | Proxy API |
-| Hardcoded `/CorporativoPipsa/GSO` in PHP | `tenant()->legacyBasePath()` |
+| Enlace del menú al GSO PHP | `routerLink` de Auth |
 | Parse Auth JSON in a controller | `PipsaAuthAdapter` (contrato único Pipsa) |
 | Business rules only in React | Keep orchestration in BFF |
 | `config('tenancy.id', 'pipsa')` or invent `/GSO` / empty API URL | `throw` naming the missing `.env` / `config/tenants/{id}.php` / `gso-apis` key |

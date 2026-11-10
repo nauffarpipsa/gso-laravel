@@ -2,6 +2,8 @@
 
 namespace App\Auth;
 
+use Symfony\Component\HttpFoundation\Cookie;
+
 final class CanonicalSessionStore
 {
     public const SESSION_KEY = 'gso.canonical';
@@ -12,13 +14,25 @@ final class CanonicalSessionStore
 
     public const IDLE_SECONDS_KEY = 'gso.idle_seconds';
 
+    public const IDLE_COOKIE = 'gso_idle_seconds';
+
+    private const IDLE_COOKIE_MINUTES = 525_600;
+
+    private const IDLE_MIN_SECONDS = 60;
+
+    private const IDLE_MAX_SECONDS = 3_600;
+
     public function put(CanonicalSession $session, ?string $companyId = null): void
     {
+        $idle = $this->idleFromCookie();
         session()->regenerate(true);
         session()->put(self::SESSION_KEY, $session->toArray());
         session()->put(self::LAST_ACTIVITY_KEY, now()->getTimestamp());
         if ($companyId !== null && $companyId !== '') {
             session()->put(self::COMPANY_KEY, $companyId);
+        }
+        if ($idle !== null) {
+            session()->put(self::IDLE_SECONDS_KEY, $idle);
         }
     }
 
@@ -30,6 +44,11 @@ final class CanonicalSessionStore
         }
 
         return CanonicalSession::fromArray($raw);
+    }
+
+    public function replace(CanonicalSession $session): void
+    {
+        session()->put(self::SESSION_KEY, $session->toArray());
     }
 
     public function forget(): void
@@ -49,17 +68,47 @@ final class CanonicalSessionStore
         session()->put(self::IDLE_SECONDS_KEY, $seconds);
     }
 
+    public function idleCookie(int $seconds): Cookie
+    {
+        $sameSite = config('session.same_site', 'lax');
+
+        return cookie(
+            self::IDLE_COOKIE,
+            (string) $seconds,
+            self::IDLE_COOKIE_MINUTES,
+            '/',
+            null,
+            (bool) config('session.secure'),
+            true,
+            false,
+            is_string($sameSite) ? $sameSite : 'lax',
+        );
+    }
+
     public function idleSeconds(): int
     {
-        $value = session()->get(self::IDLE_SECONDS_KEY);
-        if (is_int($value) && $value > 0) {
-            return $value;
-        }
-        if (is_numeric($value) && (int) $value > 0) {
-            return (int) $value;
+        return $this->normalizedIdle(session()->get(self::IDLE_SECONDS_KEY))
+            ?? $this->idleFromCookie()
+            ?? (int) config('gso.idle_seconds', 1200);
+    }
+
+    private function idleFromCookie(): ?int
+    {
+        return $this->normalizedIdle(request()->cookie(self::IDLE_COOKIE));
+    }
+
+    private function normalizedIdle(mixed $value): ?int
+    {
+        if (! is_numeric($value)) {
+            return null;
         }
 
-        return (int) config('gso.idle_seconds', 1200);
+        $seconds = (int) $value;
+        if ($seconds < self::IDLE_MIN_SECONDS || $seconds > self::IDLE_MAX_SECONDS) {
+            return null;
+        }
+
+        return $seconds;
     }
 
     public function lastActivity(): ?int

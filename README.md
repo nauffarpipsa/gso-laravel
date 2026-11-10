@@ -6,7 +6,7 @@ No es el GSO legado (`CorporativoPipsa/GSO` ni `www/laravel/GSO`). App canónica
 
 ## Requisitos
 
-- PHP 8.3+
+- PHP 8.4.27+ (WAMP local: `8.4.27.1`; soporte de seguridad de la rama 8.4 hasta dic 2028)
 - Composer
 - Node.js 20+ (npm)
 - WAMP u otro PHP local con DocumentRoot en `public/`
@@ -40,10 +40,6 @@ Las URLs de `config/gso-apis.php` son **valores por defecto de LAN** (`192.168.*
 
 - `main` — productivo
 - `dev` — desarrollo diario; integrar a `main` cuando vaya a producción
-
-## Legado (strangler)
-
-Menú mixto: rutas SPA + enlaces a `GSO_LEGACY_PATH` (por defecto `/CorporativoPipsa/GSO`).
 
 ## Tests
 

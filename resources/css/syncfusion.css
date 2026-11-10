@@ -1,0 +1,88 @@
+@import '@syncfusion/ej2-base/styles/bootstrap5.css';
+@import '@syncfusion/ej2-buttons/styles/bootstrap5.css';
+@import '@syncfusion/ej2-calendars/styles/bootstrap5.css';
+@import '@syncfusion/ej2-dropdowns/styles/bootstrap5.css';
+@import '@syncfusion/ej2-grids/styles/bootstrap5.css';
+@import '@syncfusion/ej2-inputs/styles/bootstrap5.css';
+@import '@syncfusion/ej2-navigations/styles/bootstrap5.css';
+@import '@syncfusion/ej2-popups/styles/bootstrap5.css';
+
+/* Syncfusion bootstrap5 es tema claro. Keen usa data-bs-theme en <html>. */
+[data-bs-theme='dark'] .e-grid,
+[data-bs-theme='dark'] .e-grid .e-gridheader,
+[data-bs-theme='dark'] .e-grid .e-headercontent,
+[data-bs-theme='dark'] .e-grid .e-gridcontent,
+[data-bs-theme='dark'] .e-grid .e-content,
+[data-bs-theme='dark'] .e-grid .e-table,
+[data-bs-theme='dark'] .e-grid .e-gridpager,
+[data-bs-theme='dark'] .e-pager,
+[data-bs-theme='dark'] .e-grid .e-emptyrow,
+[data-bs-theme='dark'] .e-grid .e-emptyrecord {
+    background-color: var(--bs-body-bg) !important;
+    color: var(--bs-body-color) !important;
+    border-color: var(--bs-border-color) !important;
+}
+
+[data-bs-theme='dark'] .e-grid .e-gridheader .e-headercell,
+[data-bs-theme='dark'] .e-grid .e-gridheader .e-detailheadercell,
+[data-bs-theme='dark'] .e-grid .e-columnheader,
+[data-bs-theme='dark'] .e-grid .e-headercelldiv {
+    background-color: var(--bs-gray-200) !important;
+    color: var(--bs-gray-800) !important;
+    border-color: var(--bs-border-color) !important;
+}
+
+[data-bs-theme='dark'] .e-grid .e-gridcontent .e-rowcell,
+[data-bs-theme='dark'] .e-grid td.e-rowcell {
+    background-color: var(--bs-body-bg) !important;
+    color: var(--bs-body-color) !important;
+    border-color: var(--bs-border-color) !important;
+}
+
+[data-bs-theme='dark'] .e-grid .e-altrow .e-rowcell {
+    background-color: var(--bs-gray-100) !important;
+}
+
+[data-bs-theme='dark'] .e-grid .e-row:hover .e-rowcell,
+[data-bs-theme='dark'] .e-grid .e-row.e-hover .e-rowcell {
+    background-color: var(--bs-gray-200) !important;
+}
+
+[data-bs-theme='dark'] .e-grid .e-focused:not(.e-menu-item):not(.e-editedbatchcell) {
+    box-shadow: inset 0 0 0 1px var(--bs-primary);
+}
+
+[data-bs-theme='dark'] .e-pager .e-pagercontainer,
+[data-bs-theme='dark'] .e-pager .e-numericitem,
+[data-bs-theme='dark'] .e-pager .e-pagerdropdown,
+[data-bs-theme='dark'] .e-pager .e-pagerconstant,
+[data-bs-theme='dark'] .e-pager .e-parentmsgbar,
+[data-bs-theme='dark'] .e-pager .e-first,
+[data-bs-theme='dark'] .e-pager .e-prev,
+[data-bs-theme='dark'] .e-pager .e-next,
+[data-bs-theme='dark'] .e-pager .e-last {
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-color: var(--bs-border-color);
+}
+
+[data-bs-theme='dark'] .e-pager .e-currentitem {
+    background-color: var(--bs-primary);
+    color: var(--bs-primary-inverse, #fff);
+    border-color: var(--bs-primary);
+}
+
+[data-bs-theme='dark'] .e-grid .e-icons,
+[data-bs-theme='dark'] .e-pager .e-icons {
+    color: var(--bs-gray-700);
+}
+
+[data-bs-theme='dark'] .e-dialog,
+[data-bs-theme='dark'] .e-dlg-header-content,
+[data-bs-theme='dark'] .e-dlg-content,
+[data-bs-theme='dark'] .e-filter-popup,
+[data-bs-theme='dark'] .e-excelfilter {
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-color: var(--bs-border-color);
+}

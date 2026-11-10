@@ -143,7 +143,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                     data-kt-menu="true"
                     data-kt-menu-expand="false"
                   >
-                    <KeenMenu items={session?.menu ?? []} legacyBase={tenant?.legacyBasePath ?? ''} />
+                    <KeenMenu items={session?.menu ?? []} />
                   </div>
                 </div>
               </div>

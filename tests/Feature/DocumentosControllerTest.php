@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DocumentosControllerTest extends TestCase
@@ -147,6 +148,72 @@ class DocumentosControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.path_file', './files/File_DOC-1.pdf')
             ->assertJsonPath('success', true);
+    }
+
+    public function test_pdf_streams_with_forced_pdf_headers(): void
+    {
+        $this->login();
+        Http::fake([
+            '*3002/Corporativo/files/File_DOC-1.pdf' => Http::response('%PDF-1.7 contenido', 200, ['Content-Type' => 'text/html']),
+        ]);
+
+        $response = $this->get('/api/documentos/pdf?path='.urlencode('./files/File_DOC-1.pdf'));
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('inline', (string) $response->headers->get('Content-Disposition'));
+        $this->assertSame('%PDF-1.7 contenido', $response->streamedContent());
+    }
+
+    public function test_pdf_rejects_non_pdf_body(): void
+    {
+        $this->login();
+        Http::fake([
+            '*3002/Corporativo/files/File_DOC-1.pdf' => Http::response('<html><script>alert(1)</script>', 200),
+        ]);
+
+        $this->getJson('/api/documentos/pdf?path='.urlencode('files/File_DOC-1.pdf'))
+            ->assertUnprocessable();
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidPdfPaths(): array
+    {
+        return [
+            'traversal' => ['../secret.pdf'],
+            'traversal embebido' => ['files/../../secret.pdf'],
+            'doble codificado' => ['files/%2e%2e/secret.pdf'],
+            'no pdf' => ['files/config.php'],
+            'query' => ['files/a.pdf?x=1'],
+            'fragmento' => ['files/a.pdf#x'],
+            'doble barra' => ['files//a.pdf'],
+        ];
+    }
+
+    #[DataProvider('invalidPdfPaths')]
+    public function test_pdf_rejects_invalid_paths(string $path): void
+    {
+        $this->login();
+        Http::fake();
+
+        $this->getJson('/api/documentos/pdf?path='.urlencode($path))->assertUnprocessable();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_upload_pdf_rejects_unsafe_document_number(): void
+    {
+        $this->login();
+        Http::fake();
+
+        $this->post('/api/documentos/99/pdf', [
+            'pdf_file' => UploadedFile::fake()->create('doc.pdf', 120, 'application/pdf'),
+            'auth_type' => '4',
+            'document_number' => '../../x',
+        ], ['Accept' => 'application/json'])->assertUnprocessable();
     }
 
     public function test_index_requires_session(): void
