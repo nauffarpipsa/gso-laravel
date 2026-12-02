@@ -28,7 +28,7 @@ final class UpdateSolicitudLinesRequest extends FormRequest
             'details.*.quantityConfirmed' => [$confirming ? 'required' : 'nullable', 'numeric', 'min:0'],
             'details.*.lotes' => ['present', 'array'],
             'details.*.lotes.*.id' => ['nullable', 'integer', 'min:0'],
-            'details.*.lotes.*.lote' => ['required', 'string', 'max:80'],
+            'details.*.lotes.*.lote' => ['nullable', 'string', 'max:80'],
             'details.*.lotes.*.quantity' => ['required', 'numeric', 'gt:0'],
         ];
     }

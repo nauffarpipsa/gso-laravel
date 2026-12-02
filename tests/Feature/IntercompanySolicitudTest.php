@@ -14,6 +14,8 @@ class IntercompanySolicitudTest extends TestCase
 
     private const OTHER_COMPANY = '3200000';
 
+    private const CROSS_CUSTOMER = '3000000';
+
     /**
      * @param  list<string>  $buttons
      */
@@ -23,7 +25,7 @@ class IntercompanySolicitudTest extends TestCase
         $menu = [];
         if ($screen) {
             $permissions[] = ['permissionId' => 1, 'typeId' => 1, 'path' => 'apps/import_export/solicitud/index.php', 'active' => true];
-            $menu[] = ['label' => 'Import/Export', 'items' => [['label' => 'Solicitud Intercompany']]];
+            $menu[] = ['label' => 'Import/Export', 'items' => [['label' => 'Solicitud Intercompany', 'routerLink' => '/intercompany']]];
         }
         foreach ($buttons as $i => $path) {
             $permissions[] = ['permissionId' => 100 + $i, 'typeId' => 2, 'path' => $path, 'active' => true];
@@ -48,7 +50,7 @@ class IntercompanySolicitudTest extends TestCase
             'company' => 'PI',
             'country' => 'HN',
             'companyCode' => self::SESSION_COMPANY,
-            'companyNumber' => '104',
+            'companyProductId' => '104',
             'applicationId' => '1',
         ])->assertOk();
     }
@@ -71,13 +73,34 @@ class IntercompanySolicitudTest extends TestCase
                 'id' => 1, 'companyId' => (int) self::SESSION_COMPANY, 'companyName' => 'Pipsa HN', 'status' => true,
                 'directSalesPossible' => true, 'purchaseOrderPossible' => false, 'customerId' => 'C-PIP',
                 'supplierId' => 'S-PIP', 'companyProductId' => '104', 'sede' => 'SPS', 'area' => 'BOD1', 'companyGroup' => 'PI',
+                'listCurrencies' => self::listCurrencies(['HNL', 'USD']),
             ],
             [
                 'id' => 7, 'companyId' => (int) self::OTHER_COMPANY, 'companyName' => 'Pipsa GT', 'status' => true,
                 'directSalesPossible' => true, 'purchaseOrderPossible' => true, 'customerId' => 'C-GT',
                 'supplierId' => 'S-GT', 'companyProductId' => '105', 'companyGroup' => 'PI',
+                'listCurrencies' => self::listCurrencies(['HNL', 'USD']),
             ],
         ];
+    }
+
+    /**
+     * @param  list<string>  $codes
+     * @return list<array{currencyCode: string, currencyName: string, symbol: string, isDefault: bool}>
+     */
+    private static function listCurrencies(array $codes): array
+    {
+        $rows = [];
+        foreach ($codes as $i => $code) {
+            $rows[] = [
+                'currencyCode' => $code,
+                'currencyName' => $code,
+                'symbol' => '$',
+                'isDefault' => $i === 0,
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -138,7 +161,7 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login();
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/Get*' => Http::response(self::envelope([self::header()]), 200),
+            '*/intercompany/RequestHeader/Get*' => Http::response(self::envelope([self::header()]), 200),
         ]);
 
         $this->getJson('/api/intercompany/solicitudes?vista=recibidas&desde=2026-11-01&hasta=2026-11-05')
@@ -157,7 +180,7 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login();
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header([
                 'customerCompanyId' => 3300000,
                 'supplierCompanyId' => 3400000,
             ])), 200),
@@ -170,8 +193,8 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login();
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
         ]);
 
         $this->getJson('/api/intercompany/solicitudes/10')
@@ -179,6 +202,39 @@ class IntercompanySolicitudTest extends TestCase
             ->assertJsonPath('data.esProveedor', true)
             ->assertJsonPath('data.cabecera.customerName', 'Pipsa GT')
             ->assertJsonPath('data.lineas.1.itemCode', 'P-2');
+    }
+
+    public function test_companias_include_supplier_list_currencies(): void
+    {
+        $this->login([SolicitudPermission::CREAR_MANUAL]);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+        ]);
+
+        $this->getJson('/api/intercompany/companias')
+            ->assertOk()
+            ->assertJsonPath('data.0.companyId', (int) self::OTHER_COMPANY)
+            ->assertJsonPath('data.0.listCurrencies.0.currencyCode', 'HNL')
+            ->assertJsonPath('data.0.listCurrencies.0.isDefault', true)
+            ->assertJsonPath('data.0.listCurrencies.1.currencyCode', 'USD');
+    }
+
+    public function test_create_manual_rejects_currency_not_in_supplier_list(): void
+    {
+        $this->login([SolicitudPermission::CREAR_MANUAL]);
+        $companies = self::companies();
+        $companies[1]['listCurrencies'] = self::listCurrencies(['USD']);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope($companies), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes', [
+            'supplierCompanyId' => (int) self::OTHER_COMPANY,
+            'currency' => 'HNL',
+            'details' => [['itemCode' => 'P-1', 'quantityRequested' => 1]],
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'HNL') && str_contains($message, 'USD'));
     }
 
     public function test_create_manual_requires_permission(): void
@@ -194,14 +250,14 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login([SolicitudPermission::CREAR_MANUAL]);
         Http::fake([
-            '*8021/api/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
-            '*8021/api/intercompany/TbSalesUnit/GetByCompany/*' => Http::response(self::envelope([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+            '*/intercompany/TbSalesUnit/GetByCompany/*' => Http::response(self::envelope([
                 ['saleSapCode' => '777', 'saleDescription' => 'Ventas GT', 'saleStatus' => true],
             ]), 200),
-            '*8021/api/intercompany/ProductCost/*' => Http::response(['isCorrect' => true, 'data' => [
+            '*/intercompany/ProductCost/*' => Http::response(['isCorrect' => true, 'data' => [
                 ['productCode' => 'P-1', 'salesPrice' => 12.5, 'cost' => 9, 'contribution' => 0.2, 'salesPriceUsd' => 0.5],
             ]], 200),
-            '*8021/api/intercompany/RequestHeader/Create' => Http::response(self::envelope(['id' => 55]), 200),
+            '*/intercompany/RequestHeader/Create' => Http::response(self::envelope(['id' => 55]), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes', [
@@ -239,14 +295,14 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login([SolicitudPermission::CREAR_DESDE_PEDIDO]);
         Http::fake([
-            '*8021/api/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
-            '*8021/api/intercompany/TbSalesUnit/GetByCompany/*' => Http::response(self::envelope([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+            '*/intercompany/TbSalesUnit/GetByCompany/*' => Http::response(self::envelope([
                 ['saleSapCode' => '777', 'saleDescription' => 'Ventas GT', 'saleStatus' => true],
             ]), 200),
-            '*8021/api/intercompany/ProductCost/*' => Http::response(['isCorrect' => true, 'data' => [
+            '*/intercompany/ProductCost/*' => Http::response(['isCorrect' => true, 'data' => [
                 ['productCode' => 'P-1', 'salesPrice' => 12.5, 'cost' => 9, 'contribution' => 0.2, 'salesPriceUsd' => 0.5],
             ]], 200),
-            '*8021/api/intercompany/RequestHeader/Create' => Http::response(self::envelope(['id' => 88]), 200),
+            '*/intercompany/RequestHeader/Create' => Http::response(self::envelope(['id' => 88]), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/desde-pedido', [
@@ -278,8 +334,9 @@ class IntercompanySolicitudTest extends TestCase
     public function test_pedidos_group_sales_order_lines(): void
     {
         $this->login([SolicitudPermission::CREAR_DESDE_PEDIDO]);
+        config(['solicitud.sales_org_ids' => '3031000 OPERACIONES']);
         Http::fake([
-            '*8021/api/SalesOrders/Created*' => Http::response(self::envelope([
+            '*8023/api/SalesOrders/Created*' => Http::response(self::envelope([
                 [
                     'documentUuid' => 'SO-1', 'documentDescription' => 'Pedido A', 'createdOnDate' => '2026-11-04T08:00:00',
                     'accountCode' => 'C-1', 'accountDescription' => 'Cliente 1', 'salesOrgCode' => '3031000',
@@ -298,13 +355,94 @@ class IntercompanySolicitudTest extends TestCase
             ->assertJsonPath('data.0.orderId', 'SO-1')
             ->assertJsonPath('data.0.lineas.1.productCode', 'P-2')
             ->assertJsonPath('data.0.createdOnDate', '2026-11-04');
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '192.168.10.81:8023/api/SalesOrders/Created')
+            && $request['companyId'] === self::SESSION_COMPANY
+            && $request['salesOrgId'] === '3031000 OPERACIONES'
+            && $request['dateFrom'] === '2026-11-01'
+            && $request['dateTo'] === '2026-11-05'
+            && $request['docTypeCd'] === '114');
+    }
+
+    public function test_productos_use_tenant_company_number_not_sap_code(): void
+    {
+        $this->login([SolicitudPermission::CREAR_MANUAL]);
+        Http::fake([
+            '*/MerchandiseMovements/Products/ByCompany/104*' => Http::response(self::envelope([
+                [
+                    'productId' => 'P-1',
+                    'productDescription' => 'Lámina',
+                    'netWeight' => 1.5,
+                ],
+            ]), 200),
+        ]);
+
+        $this->getJson('/api/intercompany/productos?moneda=HNL')
+            ->assertOk()
+            ->assertJsonPath('data.0.productId', 'P-1')
+            ->assertJsonPath('data.0.netWeightKg', 1.5);
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'MerchandiseMovements/Products/ByCompany/104'));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'ByCompany/'.self::SESSION_COMPANY));
+    }
+
+    public function test_lotes_include_inventory_when_stock_id_is_empty(): void
+    {
+        $this->login([SolicitudPermission::CONFIRMAR]);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+            '*/MerchandiseMovements/Products/P-1/SPS/BOD1*' => Http::response(self::envelope([
+                [
+                    'stock' => 'P-1/L-SLASH',
+                    'batch' => '',
+                    'amount' => 4,
+                    'producId' => 'P-1',
+                    'productoDescription' => 'Lámina',
+                ],
+                [
+                    'stock' => '',
+                    'batch' => '',
+                    'amount' => 7,
+                    'producId' => 'P-1',
+                    'productoDescription' => 'Lámina',
+                ],
+                [
+                    'stock' => '',
+                    'batch' => '',
+                    'amount' => 3,
+                    'producId' => 'P-1',
+                    'productoDescription' => 'Lámina',
+                ],
+                [
+                    'stock' => '',
+                    'batch' => '',
+                    'amount' => 0,
+                    'producId' => 'P-1',
+                    'productoDescription' => 'Lámina sin existencia',
+                ],
+            ]), 200),
+        ]);
+
+        $this->getJson('/api/intercompany/lotes/P-1')
+            ->assertOk()
+            ->assertJsonPath('data.0.lote', 'L-SLASH')
+            ->assertJsonPath('data.0.available', 4)
+            ->assertJsonPath('data.1.lote', '')
+            ->assertJsonPath('data.1.available', 10)
+            ->assertJsonPath('meta.sede', 'SPS')
+            ->assertJsonPath('meta.area', 'BOD1')
+            ->assertJsonPath('meta.companyCode', '104')
+            ->assertJsonPath('meta.url', fn (string $url) => str_contains($url, '/MerchandiseMovements/Products/P-1/SPS/BOD1?companyCode=104'));
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'MerchandiseMovements/Products/P-1/SPS/BOD1')
+            && $request['companyCode'] === '104');
     }
 
     public function test_create_rejects_unknown_supplier(): void
     {
         $this->login([SolicitudPermission::CREAR_MANUAL]);
         Http::fake([
-            '*8021/api/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes', [
@@ -322,8 +460,8 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login([SolicitudPermission::CONFIRMAR]);
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
         ]);
 
         $this->putJson('/api/intercompany/solicitudes/10/confirmar', [
@@ -336,13 +474,64 @@ class IntercompanySolicitudTest extends TestCase
         Http::assertNotSent(fn (Request $request) => $request->method() === 'PUT');
     }
 
+    public function test_confirm_accepts_lot_with_empty_stock_id(): void
+    {
+        $this->login([SolicitudPermission::CONFIRMAR]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+        ]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/confirmar', [
+            'invSapcode' => 'INV-1',
+            'details' => [
+                ['id' => 501, 'quantityConfirmed' => 5, 'lotes' => [['lote' => '', 'quantity' => 5]]],
+                ['id' => 502, 'quantityConfirmed' => 0, 'lotes' => []],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.confirmed', true);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request['confirmed'] === true
+            && $request['details'][0]['lotes'][0]['lote'] === ''
+            && $request['details'][0]['lotes'][0]['quantity'] == 5
+            && str_contains($request->body(), '"lote":""')
+            && ! str_contains($request->body(), '"lote":null'));
+    }
+
+    public function test_confirm_sends_not_assigned_lot_as_empty_string(): void
+    {
+        $this->login([SolicitudPermission::CONFIRMAR]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+        ]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/confirmar', [
+            'invSapcode' => 'INV-1',
+            'details' => [
+                ['id' => 501, 'quantityConfirmed' => 5, 'lotes' => [['lote' => 'Not Assigned', 'quantity' => 5]]],
+                ['id' => 502, 'quantityConfirmed' => 0, 'lotes' => []],
+            ],
+        ])
+            ->assertOk();
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request['details'][0]['lotes'][0]['lote'] === ''
+            && str_contains($request->body(), '"lote":""')
+            && ! str_contains($request->body(), '"lote":null'));
+    }
+
     public function test_confirm_sends_partial_update(): void
     {
         $this->login([SolicitudPermission::CONFIRMAR]);
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
-            '*8021/api/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
         ]);
 
         $this->putJson('/api/intercompany/solicitudes/10/confirmar', [
@@ -367,7 +556,7 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login([SolicitudPermission::CONFIRMAR]);
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header([
                 'customerCompanyId' => (int) self::SESSION_COMPANY,
                 'supplierCompanyId' => (int) self::OTHER_COMPANY,
             ])), 200),
@@ -388,13 +577,13 @@ class IntercompanySolicitudTest extends TestCase
         $lines[0]['quantityConfirmed'] = 5;
         $lines[0]['requestsDetailsLotes'] = [['id' => 1, 'lote' => 'L1', 'quantity' => 5]];
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($confirmed), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
-            '*8021/api/intercompany/DirectSales/outbound-deliveries/OV-9' => Http::response(self::envelope([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($confirmed), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
+            '*/intercompany/DirectSales/outbound-deliveries/OV-9' => Http::response(self::envelope([
                 ['status' => 'Released', 'invoice' => 'F-1', 'fiscalInvoiceId' => '000-1', 'documentId' => 'OUT-1', 'cai' => 'CAI', 'invoiceTotal' => '127.5'],
             ]), 200),
-            '*8021/api/intercompany/DirectSales' => Http::response(self::envelope(['baseBusinessTransactionDocumentId' => 'OV-9']), 200),
-            '*8021/api/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$confirmed, 'hasOv' => true, 'ovId' => 'OV-9']), 200),
+            '*/intercompany/DirectSales' => Http::response(self::envelope(['baseBusinessTransactionDocumentId' => 'OV-9']), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$confirmed, 'hasOv' => true, 'ovId' => 'OV-9']), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/10/factura', ['freight' => 100])
@@ -410,6 +599,7 @@ class IntercompanySolicitudTest extends TestCase
 
             return $request['salesUnitPartyInternalId'] === 'SU-1'
                 && $request['buyerPartyInternalId'] === 'C-GT'
+                && preg_match('/^\d{6}-\d{2}-10$/', (string) $request['baseBusinessTransactionDocumentId']) === 1
                 && count($items) === 3
                 && $items[0]['identifiedStockId'] === 'L1'
                 && $items[0]['productTaxationCharacteristicsCodeListId'] === 'HN'
@@ -431,9 +621,9 @@ class IntercompanySolicitudTest extends TestCase
         $lines = self::details();
         $lines[0]['quantityConfirmed'] = 5;
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
-            '*8021/api/intercompany/DirectSales' => Http::response(['statusCode' => 422, 'statusResult' => false, 'messageResult' => 'Lote L1 sin stock'], 422),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
+            '*/intercompany/DirectSales' => Http::response(['statusCode' => 422, 'statusResult' => false, 'messageResult' => 'Lote L1 sin stock'], 422),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/10/factura', ['freight' => 0])
@@ -450,15 +640,15 @@ class IntercompanySolicitudTest extends TestCase
         $lines = self::details();
         $lines[0]['quantityConfirmed'] = 5;
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
-            '*8021/api/intercompany/DirectSales' => Http::response([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
+            '*/intercompany/DirectSales' => Http::response([
                 'statusCode' => 409,
                 'statusResult' => false,
                 'messageResult' => 'Conflicto',
                 'dataResult' => [['note' => 'Invoice Request 8812 is inconsistent']],
             ], 409),
-            '*8021/api/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header()), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/10/factura', ['freight' => 0])
@@ -476,14 +666,15 @@ class IntercompanySolicitudTest extends TestCase
         $header = self::header([
             'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
             'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
+            'customerCompanyId' => (int) self::CROSS_CUSTOMER,
         ]);
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
                 ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'price' => 50, 'lineNumberSap' => 10],
             ]), 200),
-            '*8021/api/intercompany/PurchaseOrders' => Http::response(self::envelope(['purchaseOrderId' => 'PO-1']), 200),
-            '*8021/api/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$header, 'hasOc' => true, 'ocId' => 'PO-1']), 200),
+            '*/intercompany/PurchaseOrders' => Http::response(self::envelope(['purchaseOrderId' => 'PO-1']), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$header, 'hasOc' => true, 'ocId' => 'PO-1']), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', ['currency' => 'USD', 'freightUsd' => 4])
@@ -492,7 +683,7 @@ class IntercompanySolicitudTest extends TestCase
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'intercompany/PurchaseOrders')
             && $request['currencyCode'] === 'USD'
-            && $request['buyerPartyId'] === self::OTHER_COMPANY
+            && $request['buyerPartyId'] === self::CROSS_CUSTOMER
             && $request['items'][0]['productId'] === 'B-1'
             && $request['items'][0]['netAmount'] == 2
             && $request['items'][0]['listUnitPriceAmount'] == 4
@@ -500,6 +691,25 @@ class IntercompanySolicitudTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
             && $request['ocId'] === 'PO-1'
             && $request['freightUsd'] == 4);
+    }
+
+    public function test_pedido_compra_outside_cross_pair_must_match_solicitud_currency(): void
+    {
+        $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
+        $header = self::header([
+            'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
+            'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
+        ]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
+                ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'price' => 50, 'lineNumberSap' => 10],
+            ]), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', ['currency' => 'USD', 'freightUsd' => 4])
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'HNL'));
     }
 
     public function test_entrega_entrante_retries_task_and_accepts_soft_success(): void
@@ -511,12 +721,12 @@ class IntercompanySolicitudTest extends TestCase
             'hasOc' => true, 'ocId' => 'PO-1', 'headSapcode' => 'H-1', 'areaLogistic' => 'AREA-1',
         ]);
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
-            '*8021/api/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
                 ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'lineNumberSap' => 10],
             ]), 200),
-            '*8021/api/intercompany/PurchaseOrders/released-delivery-notifications' => Http::response(self::envelope(['deliveryNotificationId' => '000123']), 200),
-            '*8021/api/intercompany/PurchaseOrders/site-logistics-tasks/PO-1' => Http::sequence()
+            '*/intercompany/PurchaseOrders/released-delivery-notifications' => Http::response(self::envelope(['deliveryNotificationId' => '000123']), 200),
+            '*/intercompany/PurchaseOrders/site-logistics-tasks/PO-1' => Http::sequence()
                 ->push(self::envelope([]), 200)
                 ->push(self::envelope([[
                     'siteLogisticsTaskId' => 'T-1',
@@ -529,11 +739,11 @@ class IntercompanySolicitudTest extends TestCase
                         ],
                     ],
                 ]]), 200),
-            '*8021/api/intercompany/PurchaseOrders/site-logistics-tasks/confirm' => Http::response([
+            '*/intercompany/PurchaseOrders/site-logistics-tasks/confirm' => Http::response([
                 'statusResult' => false,
                 'dataResult' => ['siteLogisticsTaskNote' => '000280413 Saved Successfully', 'siteLogisticsTaskSeverityCode' => 'W'],
             ], 200),
-            '*8021/api/intercompany/RequestHeader/Update/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope($header), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/10/entrega-entrante')
@@ -552,7 +762,7 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login();
         Http::fake([
-            '*8021/api/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header()), 200),
             '*8023/api/ReportViewer/GeneratePdf' => Http::response('%PDF-1.4 fake', 200, ['Content-Type' => 'application/pdf']),
         ]);
 
@@ -569,7 +779,7 @@ class IntercompanySolicitudTest extends TestCase
     {
         $this->login([SolicitudPermission::CONFIRMAR]);
         Http::fake([
-            '*8021/api/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
             '*4009/reservations' => Http::response(['reservationId' => 'R-1'], 201),
             '*4009/reservations/active*' => Http::response([
                 ['reservationId' => 'R-1', 'lotId' => 'L1', 'quantity' => 3, 'userId' => 'jperez', 'documentId' => '10'],

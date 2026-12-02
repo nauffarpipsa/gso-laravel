@@ -5,6 +5,7 @@ import type {
   IntercompanyConfig,
   LoteAsignado,
   LoteDisponible,
+  LotesMeta,
   NuevaSolicitud,
   Pedido,
   Producto,
@@ -59,8 +60,13 @@ export const intercompanyApi = {
     const res = await api.get<{ data: Pedido[]; advertencias: string[] }>('/intercompany/pedidos', { params: { desde, hasta }, signal });
     return res.data;
   },
-  lotes: (productId: string, signal?: AbortSignal) =>
-    get<LoteDisponible[]>(`/intercompany/lotes/${encodeURIComponent(productId)}`, undefined, signal),
+  async lotes(productId: string, signal?: AbortSignal) {
+    const res = await api.get<{ data: LoteDisponible[]; meta: LotesMeta }>(
+      `/intercompany/lotes/${encodeURIComponent(productId)}`,
+      { signal },
+    );
+    return { lotes: res.data.data, meta: res.data.meta };
+  },
 
   solicitudes: (params: { vista: Vista; desde?: string; hasta?: string }, signal?: AbortSignal) =>
     get<Solicitud[]>('/intercompany/solicitudes', params, signal),
@@ -80,10 +86,10 @@ export const intercompanyApi = {
   factura: (id: number, freight: number) =>
     send<SapResult>('post', `/intercompany/solicitudes/${id}/factura`, { freight }, SAP_TIMEOUT_MS),
   entregaSaliente: (id: number) => send<SapResult>('post', `/intercompany/solicitudes/${id}/entrega-saliente`, undefined, SAP_TIMEOUT_MS),
-  pedidoCompra: (id: number, currency: 'HNL' | 'USD', freightUsd: number | null) =>
+  pedidoCompra: (id: number, currency: string, freightUsd: number | null) =>
     send<SapResult>('post', `/intercompany/solicitudes/${id}/pedido-compra`, { currency, freightUsd }, SAP_TIMEOUT_MS),
   entregaEntrante: (id: number) => send<SapResult>('post', `/intercompany/solicitudes/${id}/entrega-entrante`, undefined, SAP_TIMEOUT_MS),
-  facturaProveedor: (id: number, date: string, currency: 'HNL' | 'USD' | null) =>
+  facturaProveedor: (id: number, date: string, currency: string | null) =>
     send<SapResult>('post', `/intercompany/solicitudes/${id}/factura-proveedor`, { date, currency }, SAP_TIMEOUT_MS),
 
   reservas: (id: number, articulo: string, signal?: AbortSignal) =>

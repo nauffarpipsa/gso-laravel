@@ -20,6 +20,8 @@ export type CanonicalSession = {
   companyCode: string;
   companyNumber: string;
   applicationId: string;
+  currency: string;
+  countryName: string;
   permissionById: Record<string, unknown>;
   permissionButtonsByFatherId: Record<string, unknown[]>;
   permissionPathActive: Record<string, boolean>;
@@ -34,6 +36,7 @@ export type TenantBranding = {
 
 export type CompanyOption = {
   id: string;
+  companyGroup?: string;
   name: string;
   authContract?: string;
   apiCode?: string;
@@ -53,9 +56,9 @@ export type TenantPayload = {
 export type CatalogEntry = {
   sapCode: string;
   countryId: string;
-  typeCompany: string;
   applicationId: string;
-  companyNumber: string;
+  companyProductId: string;
+  currency: string;
   countryName: string;
   label: string;
 };

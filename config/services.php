@@ -35,29 +35,4 @@ return [
         ],
     ],
 
-    /*
-    | URLs GSO (BFF). Defaults en config/gso-apis.php.
-    | {code} solo en Auth/catálogo. GSO_API_* del .env solo aplica al tenant activo.
-    */
-    'gso' => [
-        'base' => env('GSO_API_BASE'),
-        'login' => env('GSO_API_LOGIN'),
-        'auth' => env('GSO_API_AUTH'),
-        'api' => env('GSO_API'),
-        'prestamos' => env('GSO_API_PRESTAMOS'),
-        'pagos_sap' => env('GSO_API_PAGOS_SAP'),
-        'intercompany' => env('GSO_API_INTERCOMPANY'),
-        'prestamos_sap' => env('GSO_API_PRESTAMOS_SAP'),
-        'combinaciones_sap' => env('GSO_API_COMBINACIONES_SAP'),
-        'report_viewer' => env('GSO_API_REPORT_VIEWER'),
-        'catalogos_bancos' => env('GSO_API_CATALOGOS_BANCOS'),
-        'amortizacion' => env('GSO_API_AMORTIZACION'),
-        'proceso_manual' => env('GSO_API_PROCESO_MANUAL'),
-        'reportes' => env('GSO_API_REPORTES'),
-        'documentos' => env('GSO_API_DOCUMENTOS'),
-        'websocket' => env('GSO_API_WEBSOCKET'),
-        'reservas_inv' => env('GSO_API_RESERVAS_INV'),
-        'corporativo_odata' => env('GSO_API_CORPORATIVO_ODATA'),
-    ],
-
 ];

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Auth\AuthAdapterFactory;
 use App\Auth\CanonicalSessionStore;
 use App\Auth\Contracts\AuthResponseAdapter;
+use App\Http\Integrations\RetryDroppedConnection;
 use App\Intercompany\CompanyCatalog;
 use App\Intercompany\IntercompanySession;
 use App\Tenancy\Tenant;
@@ -37,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Http::globalMiddleware(RetryDroppedConnection::middleware());
+
         Http::globalRequestMiddleware(function (RequestInterface $request): RequestInterface {
             $path = $request->getUri()->getPath();
             if (

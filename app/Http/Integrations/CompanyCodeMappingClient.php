@@ -11,11 +11,7 @@ use RuntimeException;
 /**
  * Proxy Intercompany API: CompanyCodeMapping.
  *
- * URL canónica (swagger):
- *   {GSO_API}/intercompany/CompanyCodeMapping/{Get|CreateBulk|UpdateBulk|DeleteBulk}
- *   ej. http://192.168.10.81:8023/api/intercompany/CompanyCodeMapping/Get
- *
- * `tenant->api('intercompany')` debe ser el host con `/api` (sin `/intercompany`).
+ * URL: tenant()->api('intercompany') + /intercompany/CompanyCodeMapping/{Get|CreateBulk|UpdateBulk|DeleteBulk}
  */
 final class CompanyCodeMappingClient
 {
@@ -83,7 +79,6 @@ final class CompanyCodeMappingClient
 
     /**
      * @param  array<string, mixed>|null  $query
-     * @param  mixed  $body
      */
     private function send(string $method, string $path, ?array $query, mixed $body): mixed
     {

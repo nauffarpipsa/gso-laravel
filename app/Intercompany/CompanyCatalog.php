@@ -114,6 +114,34 @@ final class CompanyCatalog
         ];
     }
 
+    /**
+     * Monedas habilitadas en Company/Get (`listCurrencies`) para la compañía SAP.
+     *
+     * @return list<array{currencyCode: string, currencyName: string, symbol: string, isDefault: bool}>
+     */
+    public function currenciesOf(string $companyId, IntercompanySession $session): array
+    {
+        $row = $this->find($companyId, $session)
+            ?? throw new SolicitudException("No se encontró la compañía {$companyId} en el catálogo intercompany");
+        $list = SolicitudMapper::currencies($row['listCurrencies'] ?? []);
+        if ($list === []) {
+            throw new SolicitudException("La compañía {$companyId} no tiene monedas configuradas (listCurrencies)");
+        }
+
+        return $list;
+    }
+
+    public function assertCurrency(string $companyId, string $currency, IntercompanySession $session): void
+    {
+        $codes = array_column($this->currenciesOf($companyId, $session), 'currencyCode');
+        $currency = SolicitudMapper::currency($currency);
+        if (! in_array($currency, $codes, true)) {
+            throw new SolicitudException(
+                "La moneda {$currency} no está habilitada para la compañía {$companyId}. Use: ".implode(', ', $codes)
+            );
+        }
+    }
+
     /** Solicitante con purchaseOrderPossible exige almacén destino (headSapcode). */
     public function requiresWarehouse(IntercompanySession $session): bool
     {

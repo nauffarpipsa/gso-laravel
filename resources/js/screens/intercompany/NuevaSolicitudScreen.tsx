@@ -1,16 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
 import { KeenIcon } from '../../components/KeenIcon';
 import { usePermission } from '../../hooks/usePermission';
-import { useScreenAccess } from '../../hooks/useScreenAccess';
 import { apiErrorMessage } from '../../lib/apiError';
-import { useAuthStore } from '../../stores/auth';
+import { ApiErrorAlert } from './components/ApiErrorAlert';
 import { BusyOverlay } from './components/BusyOverlay';
 import { ConsolidadoTable } from './components/ConsolidadoTable';
 import { DestinoForm } from './components/DestinoForm';
 import { ExcelPreviewModal } from './components/ExcelPreviewModal';
 import { PageToolbar } from './components/PageToolbar';
+import { WizardPasos } from './components/WizardPasos';
 import { ProductosTable } from './components/ProductosTable';
+import { SolicitanteField } from './components/SolicitanteField';
 import { useDestino } from './hooks/useDestino';
 import { useIntercompanyConfig } from './hooks/useIntercompanyConfig';
 import { useProductos } from './hooks/useProductos';
@@ -20,17 +20,19 @@ import { intercompanyApi } from './lib/intercompanyApi';
 import { PERM } from './lib/permissions';
 import { formatInteger } from './lib/solicitudStatus';
 
-export function NuevaSolicitudScreen() {
-  const tenant = useAuthStore((s) => s.tenant);
-  const allowed = useScreenAccess('/intercompany') && tenant?.features.solicitud === true;
+type Props = {
+  onClose: () => void;
+  onCreated: (id: number) => void;
+};
+
+export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
   const canCreate = usePermission(PERM.crearManual);
   const canElegirProveedor = usePermission(PERM.elegirProveedor);
   const canFiltrarGrupo = usePermission(PERM.filtrarGrupo);
   const canExcel = usePermission(PERM.cargarExcel);
-  const navigate = useNavigate();
-  const { config, error: configError } = useIntercompanyConfig();
+  const { config, error: configError, retry: retryConfig } = useIntercompanyConfig();
   const destino = useDestino(config, { todas: canElegirProveedor, almacenObligatorio: false });
-  const { productos, avisoPrecios, loading, error: catalogError, ready } = useProductos({
+  const { productos, avisoPrecios, loading, error: catalogError, ready, retry: retryCatalog } = useProductos({
     proveedor: canElegirProveedor ? destino.destino.proveedor : null,
     currency: destino.destino.currency,
     requireProveedor: canElegirProveedor,
@@ -48,8 +50,8 @@ export function NuevaSolicitudScreen() {
   const details = useMemo(() => detailsFromCatalog(productos, qty), [productos, qty]);
   const count = selectedCount(qty);
 
-  if (!allowed || !canCreate) {
-    return <Navigate to="/intercompany" replace />;
+  if (!canCreate) {
+    return null;
   }
 
   function onQuantity(productId: string, quantity: number) {
@@ -82,7 +84,11 @@ export function NuevaSolicitudScreen() {
         false,
       );
       const id = result.data.id;
-      void navigate(id != null ? `/intercompany/${id}` : '/intercompany');
+      if (id != null) {
+        onCreated(id);
+      } else {
+        onClose();
+      }
     } catch (err) {
       setSubmitError(apiErrorMessage(err, 'No fue posible crear la solicitud'));
     } finally {
@@ -93,6 +99,7 @@ export function NuevaSolicitudScreen() {
   return (
     <>
       <PageToolbar
+        shell={false}
         title={
           <>
             Crear solicitud
@@ -102,10 +109,10 @@ export function NuevaSolicitudScreen() {
         crumb="Solicitud Intercompany"
         actions={
           paso === 1 ? (
-            <Link to="/intercompany" className="btn btn-sm btn-light">
+            <button type="button" className="btn btn-sm btn-light" onClick={onClose}>
               <KeenIcon className="ki-duotone ki-arrow-left fs-2" paths={2} />
               Volver al listado
-            </Link>
+            </button>
           ) : (
             <button type="button" className="btn btn-sm btn-light" onClick={() => setPaso(1)}>
               <KeenIcon className="ki-duotone ki-arrow-left fs-2" paths={2} />
@@ -114,13 +121,16 @@ export function NuevaSolicitudScreen() {
           )
         }
       />
-      <div id="kt_app_content" className="app-content flex-column-fluid">
-        <div id="kt_app_content_container" className="app-container container-fluid">
-          {configError !== null ? <div className="alert alert-danger">{configError}</div> : null}
-          {destino.error !== null ? <div className="alert alert-danger">{destino.error}</div> : null}
+      <div className="app-content flex-column-fluid">
+        <div className="app-container container-fluid">
+          <ApiErrorAlert message={configError} onRetry={retryConfig} />
+          <ApiErrorAlert message={destino.error} onRetry={destino.retry} />
           {submitError !== null ? <div className="alert alert-danger">{submitError}</div> : null}
 
-          {config !== null && paso === 1 ? (
+          {config !== null ? (
+            <WizardPasos
+              paso={paso}
+              paso1={
             <div className="card">
               <div className="card-header min-h-50px">
                 <h3 className="card-title fw-bold fs-5">
@@ -131,13 +141,7 @@ export function NuevaSolicitudScreen() {
               <div className="card-body py-6">
                 <div className="row g-5 mb-5 align-items-end">
                   <div className="col-md-3">
-                    <label className="form-label fw-semibold">Compañía solicitante</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-solid"
-                      value={destino.contexto?.solicitante.companyName ?? 'Cargando…'}
-                      readOnly
-                    />
+                    <SolicitanteField title={destino.contexto?.solicitante.companyName} />
                   </div>
                   {canElegirProveedor ? (
                     <div className="col-md-3">
@@ -230,28 +234,27 @@ export function NuevaSolicitudScreen() {
 
                 {excelError !== null ? <div className="alert alert-danger">{excelError}</div> : null}
                 {avisoPrecios !== null ? <div className="alert alert-warning">{avisoPrecios}</div> : null}
-                {catalogError !== null ? <div className="alert alert-danger">{catalogError}</div> : null}
+                <ApiErrorAlert message={catalogError} onRetry={retryCatalog} />
                 {!ready && canElegirProveedor ? (
                   <div className="alert alert-light-primary">Seleccione la compañía proveedora para cargar su catálogo.</div>
                 ) : null}
-                {loading ? (
+                {loading && productos.length === 0 ? (
                   <div className="text-center py-10">
                     <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
                     <p className="text-muted fw-semibold mt-3 mb-0">Cargando catálogo de productos…</p>
                   </div>
                 ) : null}
-                {ready && !loading ? (
+                {ready && (!loading || productos.length > 0) ? (
                   <ProductosTable
                     productos={productos}
                     qty={qty}
                     search={search}
-                    currency={destino.destino.currency || config.defaultCurrency}
                     onQuantity={onQuantity}
                   />
                 ) : null}
               </div>
               <div className="card-footer d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <span className="text-muted fs-7">Indique la cantidad a solicitar. El precio definitivo lo calcula el BFF al crear.</span>
+                <span className="text-muted fs-7">Marque el artículo e indique la cantidad.</span>
                 <div className="d-flex align-items-center gap-3">
                   <span className="text-muted fs-7">
                     <strong>{formatInteger(count)}</strong> artículo(s)
@@ -263,9 +266,8 @@ export function NuevaSolicitudScreen() {
                 </div>
               </div>
             </div>
-          ) : null}
-
-          {config !== null && paso === 2 ? (
+              }
+              paso2={
             <div className="card">
               <div className="card-header min-h-50px">
                 <h3 className="card-title fw-bold fs-5">
@@ -277,24 +279,13 @@ export function NuevaSolicitudScreen() {
                 <div className="card bg-light-primary border-0 mb-5">
                   <div className="card-body py-5">
                     <DestinoForm
-                      config={config}
                       destino={destino}
                       mostrarGrupo={canFiltrarGrupo && !canElegirProveedor}
                       disabled={busy !== null}
                     />
                   </div>
                 </div>
-                <ConsolidadoTable
-                  rows={details}
-                  currency={destino.destino.currency}
-                  priceOf={(code) => {
-                    const p = productos.find((item) => item.productId === code);
-                    if (p === undefined) {
-                      return 0;
-                    }
-                    return destino.destino.currency === 'USD' ? p.salesPriceUsd : p.salesPrice;
-                  }}
-                />
+                <ConsolidadoTable rows={details} />
               </div>
               <div className="card-footer d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <span className="text-muted fs-7">{destino.blocker ?? 'Revise destino y artículos antes de crear.'}</span>
@@ -309,6 +300,8 @@ export function NuevaSolicitudScreen() {
                 </button>
               </div>
             </div>
+              }
+            />
           ) : null}
         </div>
       </div>

@@ -32,6 +32,8 @@ final class CreateSolicitudAction
         $origin = $input['origin'] ?? [];
         $customer = $this->companies->customerParty($session);
         $supplier = $this->resolveSupplier((int) $input['supplierCompanyId'], $session);
+        $currency = SolicitudMapper::currency($input['currency']);
+        $this->companies->assertCurrency((string) $supplier['supplierCompanyId'], $currency, $session);
 
         $headSapcode = trim((string) ($input['headSapcode'] ?? ''));
         if ($headSapcode === '' && ($origin !== [] || $this->companies->requiresWarehouse($session))) {
@@ -43,7 +45,7 @@ final class CreateSolicitudAction
             self::consolidate($input['details']),
             $sellerCode,
             (string) $customer['customerCompanyId'],
-            $input['currency'],
+            $currency,
         );
 
         $payload = [
@@ -53,7 +55,7 @@ final class CreateSolicitudAction
             'customerId' => $customer['customerId'],
             'supplierId' => $supplier['supplierId'],
             'saleSapcode' => SolicitudMapper::sapCode($this->companies->saleSapcode($sellerCode, $session)),
-            'currency' => $input['currency'],
+            'currency' => $currency,
             'taxCode' => 'EXE',
             'createBy' => $session->userName,
             'createAt' => (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'),

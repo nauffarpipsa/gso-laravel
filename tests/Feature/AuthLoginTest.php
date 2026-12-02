@@ -74,15 +74,21 @@ class AuthLoginTest extends TestCase
         $response = $this->postJson('/api/auth/login', [
             'user' => 'jperez',
             'password' => 'secret',
-            'company' => 'Pipsa',
+            'company' => 'PI',
             'country' => 'HN',
-            'companyCode' => 'PIP',
-            'applicationId' => '1',
+            'companyCode' => '3000000',
+            'applicationId' => '55',
+            'companyProductId' => '104',
+            'currency' => 'HNL',
+            'countryName' => 'Honduras',
         ]);
 
         $response->assertOk()
             ->assertJsonPath('data.session.userName', 'jperez')
+            ->assertJsonPath('data.session.company', 'PI')
+            ->assertJsonPath('data.session.companyCode', '3000000')
             ->assertJsonPath('data.session.companyNumber', '104')
+            ->assertJsonPath('data.session.currency', 'HNL')
             ->assertJsonPath('data.session.menu.0.label', 'Dashboard');
 
         $this->assertStringNotContainsString('secret-token', $response->getContent());
@@ -98,6 +104,32 @@ class AuthLoginTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.session.userName', 'jperez')
             ->assertJsonMissingPath('data.session.token');
+    }
+
+    public function test_login_stores_catalog_globals_not_type_company(): void
+    {
+        Http::fake([
+            '*8023/api/*/Auth' => Http::response($this->pipsaSuccessPayload(), 200),
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'user' => 'jperez',
+            'password' => 'secret',
+            'company' => 'PI',
+            'country' => 'GT',
+            'companyCode' => '20',
+            'applicationId' => '55',
+            'companyProductId' => 104,
+            'currency' => 'GTQ',
+            'countryName' => 'Guatemala',
+        ])->assertOk()
+            ->assertJsonPath('data.session.company', 'PI')
+            ->assertJsonPath('data.session.country', 'GT')
+            ->assertJsonPath('data.session.companyCode', '20')
+            ->assertJsonPath('data.session.companyNumber', '104')
+            ->assertJsonPath('data.session.applicationId', '55')
+            ->assertJsonPath('data.session.currency', 'GTQ')
+            ->assertJsonPath('data.session.countryName', 'Guatemala');
     }
 
     public function test_login_rejects_invalid_credentials(): void
@@ -157,11 +189,11 @@ class AuthLoginTest extends TestCase
         });
     }
 
-    public function test_me_requires_session(): void
+    public function test_me_without_session_is_empty(): void
     {
         $this->getJson('/api/auth/me')
-            ->assertUnauthorized()
-            ->assertJsonPath('expired', true);
+            ->assertOk()
+            ->assertJsonPath('data.session', null);
     }
 
     public function test_logout_clears_session(): void
@@ -186,7 +218,9 @@ class AuthLoginTest extends TestCase
             return str_ends_with($request->url(), '/Auth/logout')
                 && $request->hasHeader('Authorization', 'Bearer secret-token');
         });
-        $this->getJson('/api/auth/me')->assertUnauthorized();
+        $this->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.session', null);
     }
 
     public function test_ping_reports_session_without_extending_idle(): void
@@ -265,7 +299,9 @@ class AuthLoginTest extends TestCase
         $this->travel(1201)->seconds();
 
         $this->getJson('/api/auth/me')
-            ->assertUnauthorized()
+            ->assertOk()
+            ->assertJsonPath('data.session', null)
+            ->assertJsonPath('expired', true)
             ->assertJsonPath('message', 'Sesión expirada por inactividad');
     }
 
@@ -365,6 +401,58 @@ class AuthLoginTest extends TestCase
             ->assertOk()
             ->assertJsonPath('statusResult', true)
             ->assertJsonPath('dataResult.0.countryCode', 'HN');
+    }
+
+    public function test_companies_proxies_get_companies(): void
+    {
+        Http::fake([
+            '*8023/api/intercompany/Company/GetCompanies' => Http::response([
+                'statusResult' => true,
+                'dataResult' => [
+                    ['companyName' => 'Procesadora Industrial de Plasticos S.A', 'companyGroup' => 'PI'],
+                    ['companyName' => 'Procesadora Manufacturing', 'companyGroup' => 'PIMFG'],
+                    ['companyName' => 'Nauffar Germany Doors and Windows S.A.', 'companyGroup' => 'DW'],
+                ],
+            ], 200),
+        ]);
+
+        $this->getJson('/api/auth/companies')
+            ->assertOk()
+            ->assertJsonPath('statusResult', true)
+            ->assertJsonPath('data.0.id', 'PI')
+            ->assertJsonPath('data.0.companyGroup', 'PI')
+            ->assertJsonPath('data.1.id', 'PIMFG')
+            ->assertJsonPath('data.2.id', 'DW')
+            ->assertJsonPath('data.2.branding.hero_class', 'nauffar');
+    }
+
+    public function test_countries_use_company_group_as_path_code(): void
+    {
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/api/PI/Country/GetByCompany')) {
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => [[
+                        'sapCode' => '3000000',
+                        'typeCompany' => 'PI',
+                        'applicationId' => 55,
+                        'companyProductId' => 104,
+                        'countryId' => 'HN',
+                        'name' => 'HONDURAS',
+                        'currency' => 'HNL',
+                    ]],
+                ], 200);
+            }
+
+            return Http::response(['statusResult' => false], 500);
+        });
+
+        $this->getJson('/api/auth/countries?companyGroup=PI')
+            ->assertOk()
+            ->assertJsonPath('statusResult', true)
+            ->assertJsonPath('dataResult.0.sapCode', '3000000')
+            ->assertJsonPath('dataResult.0.companyProductId', 104)
+            ->assertJsonPath('dataResult.0.currency', 'HNL');
     }
 
     public function test_countries_for_nauffar_uses_shared_dw_catalog(): void
@@ -506,10 +594,10 @@ class AuthLoginTest extends TestCase
             'companyCode' => 'NAU',
             'applicationId' => '0',
             'companyId' => 'nauffar',
-            'companyNumber' => 'NAU',
         ])->assertOk()
             ->assertJsonPath('data.session.userName', 'ana')
-            ->assertJsonPath('data.session.companyNumber', 'NAU')
+            ->assertJsonPath('data.session.company', 'DW')
+            ->assertJsonPath('data.session.companyNumber', '103')
             ->assertJsonPath('data.tenant.id', 'nauffar')
             ->assertJsonPath('data.tenant.apiCode', 'DW')
             ->assertJsonPath('data.tenant.name', 'Nauffar Germany Doors And Windows');
@@ -519,6 +607,17 @@ class AuthLoginTest extends TestCase
                 && $request['userName'] === 'ana'
                 && $request['countryCode'] === 'NI';
         });
+    }
+
+    public function test_login_validation_is_in_spanish(): void
+    {
+        $this->postJson('/api/auth/login', [
+            'company' => 'PI',
+            'country' => 'HN',
+            'applicationId' => '1',
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'El usuario es obligatorio. (y 1 error más)')
+            ->assertJsonPath('errors.password.0', 'La contraseña es obligatoria.');
     }
 
     public function test_spa_shell_is_served(): void

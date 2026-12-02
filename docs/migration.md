@@ -32,7 +32,7 @@ Referencia PHP: `C:\wamp64\www\CorporativoPipsa\GSO` (Pipsa) o el path de Nauffa
 - Auth unificado (Pipsa / PIMFG / Nauffar), bootstrap, catálogo, idle 20 min
 - Shell Keen, tema, recientes, login con slice de compañía
 - Tenancy fail-fast; `{code}` Auth: `PI` | `PIMFG` | `DW`
-- Menú solo SPA: `routerLink` de Auth. Si Auth manda `/`, el label resuelve las pantallas que ya existen
+- Menú solo SPA: abre el `routerLink` de Auth. Vacío o `/` no abre ninguna vista
 
 ## Pendiente (una fila por sesión)
 

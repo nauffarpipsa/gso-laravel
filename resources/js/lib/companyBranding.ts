@@ -1,5 +1,3 @@
-import type { CatalogEntry } from '../types/auth';
-
 type CompanyBranding = {
   id: string;
   displayName: string;
@@ -7,32 +5,40 @@ type CompanyBranding = {
   menuLogoAsset: string;
 };
 
+const PIPSA: CompanyBranding = {
+  id: 'pipsa',
+  displayName: 'Procesadora Indrustrial de Plasticos',
+  heroAsset: 'media/logos/companies/pipsa/login.jpg',
+  menuLogoAsset: 'media/logos/companies/pipsa/menu.svg',
+};
+
+const NAUFFAR: CompanyBranding = {
+  id: 'nauffar',
+  displayName: 'Nauffar Germany Doors And Windows',
+  heroAsset: 'media/logos/companies/nauffar/login.png',
+  menuLogoAsset: 'media/logos/companies/nauffar/menu.jpg',
+};
+
+const PIMFG: CompanyBranding = {
+  id: 'PIMFG',
+  displayName: 'Pipsa MFG',
+  heroAsset: 'media/logos/companies/pimfg/login.png',
+  menuLogoAsset: 'media/logos/companies/pimfg/menu.svg',
+};
+
 const COMPANY_BRANDING: Record<string, CompanyBranding> = {
-  nauffar: {
-    id: 'nauffar',
-    displayName: 'Nauffar Germany Doors And Windows',
-    heroAsset: 'NauffarLogin.png',
-    menuLogoAsset: 'media/misc/NauffarLogoLogin.jpg',
-  },
-  pipsa: {
-    id: 'pipsa',
-    displayName: 'Procesadora Indrustrial de Plasticos',
-    heroAsset: 'Pipsa.jpg',
-    menuLogoAsset: 'media/logos/images.svg',
-  },
-  pimfg: {
-    id: 'PIMFG',
-    displayName: 'Pipsa MFG',
-    heroAsset: 'PipsaMFG.png',
-    menuLogoAsset: 'media/logos/images.svg',
-  },
+  pipsa: PIPSA,
+  pi: PIPSA,
+  nauffar: NAUFFAR,
+  dw: NAUFFAR,
+  pimfg: PIMFG,
 };
 
 const DEFAULT_BRANDING: CompanyBranding = {
   id: '',
   displayName: 'GSO',
-  heroAsset: 'Pipsa.jpg',
-  menuLogoAsset: 'media/logos/images.svg',
+  heroAsset: 'media/logos/companies/pipsa/login.jpg',
+  menuLogoAsset: 'media/logos/companies/pipsa/menu.svg',
 };
 
 export function companyBrandingFromId(companyId: string | null | undefined): CompanyBranding {
@@ -41,15 +47,9 @@ export function companyBrandingFromId(companyId: string | null | undefined): Com
   return COMPANY_BRANDING[key] ?? DEFAULT_BRANDING;
 }
 
-export function companyBrandingFromCatalogEntry(entry: CatalogEntry | null): CompanyBranding {
-  if (entry === null) {
-    return DEFAULT_BRANDING;
-  }
+/** Carpeta `public/assets/media/logos/companies/{carpeta}`. */
+export function companyLogoFolder(companyId: string | null | undefined): string {
+  const brand = companyBrandingFromId(companyId);
 
-  const name = entry.typeCompany.trim().toLowerCase();
-  if (name === 'dw' || name.includes('nauffar')) {
-    return COMPANY_BRANDING.nauffar;
-  }
-
-  return COMPANY_BRANDING.pipsa;
+  return brand.id === '' ? 'pipsa' : brand.id.toLowerCase();
 }

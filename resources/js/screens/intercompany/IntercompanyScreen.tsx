@@ -1,16 +1,32 @@
-import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useLayoutEffect, useMemo, useState, type TransitionEvent } from 'react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { KeenIcon } from '../../components/KeenIcon';
 import { usePermission } from '../../hooks/usePermission';
 import { useScreenAccess } from '../../hooks/useScreenAccess';
 import { useAuthStore } from '../../stores/auth';
+import { ApiErrorAlert } from './components/ApiErrorAlert';
 import { PageToolbar } from './components/PageToolbar';
 import { SolicitudesGrid } from './components/SolicitudesGrid';
+import { DesdePedidoScreen } from './DesdePedidoScreen';
 import { useIntercompanyConfig } from './hooks/useIntercompanyConfig';
 import { useSolicitudes } from './hooks/useSolicitudes';
+import './intercompany.css';
 import { PERM } from './lib/permissions';
 import { addDaysIso, todayIso } from './lib/solicitudStatus';
 import type { Vista } from './lib/types';
+import { NuevaSolicitudScreen } from './NuevaSolicitudScreen';
+import { SolicitudDetalleScreen } from './SolicitudDetalleScreen';
+
+type Panel = 'list' | 'manual' | 'pedido' | 'detalle';
+type Wizard = 'manual' | 'pedido';
+
+function parseSolicitudId(raw: string | undefined): number | null {
+  if (raw === undefined) {
+    return null;
+  }
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 export function IntercompanyScreen() {
   const tenant = useAuthStore((s) => s.tenant);
@@ -18,9 +34,14 @@ export function IntercompanyScreen() {
   const canCreateManual = usePermission(PERM.crearManual);
   const canCreateFromOrders = usePermission(PERM.crearDesdePedido);
   const navigate = useNavigate();
-  const { config, error: configError } = useIntercompanyConfig();
+  const urlId = parseSolicitudId(useParams().id);
+  const { config, error: configError, retry: retryConfig } = useIntercompanyConfig();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
+  const [panel, setPanel] = useState<Panel>(() => (urlId !== null ? 'detalle' : 'list'));
+  const [shown, setShown] = useState<Panel>(() => (urlId !== null ? 'detalle' : 'list'));
+  const [entered, setEntered] = useState(false);
+  const [detalleId, setDetalleId] = useState<number | null>(urlId);
 
   const filters = useMemo(() => {
     if (config === null) {
@@ -37,6 +58,41 @@ export function IntercompanyScreen() {
 
   const { rows, loading, error, reload } = useSolicitudes(allowed ? filters : null);
 
+  useEffect(() => {
+    if (urlId !== null) {
+      setDetalleId(urlId);
+      setShown('detalle');
+      setPanel('detalle');
+      return;
+    }
+    setPanel((current) => (current === 'detalle' ? 'list' : current));
+  }, [urlId]);
+
+  useLayoutEffect(() => {
+    if (panel === 'list') {
+      setEntered(false);
+      return;
+    }
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => setEntered(true));
+    });
+
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [panel]);
+
+  useEffect(() => {
+    if (panel !== 'list' || shown === 'list') {
+      return;
+    }
+    const timer = window.setTimeout(() => setShown('list'), 400);
+
+    return () => window.clearTimeout(timer);
+  }, [panel, shown]);
+
   if (!allowed) {
     return <Navigate to="/" replace />;
   }
@@ -48,8 +104,44 @@ export function IntercompanyScreen() {
     setParams({ ...filters, [key]: value }, { replace: true });
   }
 
+  function openWizard(next: Wizard) {
+    setEntered(false);
+    setShown(next);
+    setPanel(next);
+  }
+
+  function closeWizard() {
+    setPanel('list');
+  }
+
+  function closeDetalle() {
+    reload();
+    const query = params.toString();
+    void navigate(query === '' ? '/intercompany' : `/intercompany?${query}`);
+  }
+
+  function openDetalle(id: number) {
+    const query = params.toString();
+    void navigate(query === '' ? `/intercompany/${id}` : `/intercompany/${id}?${query}`);
+  }
+
+  function openCreated(id: number) {
+    setDetalleId(id);
+    setShown('detalle');
+    setPanel('detalle');
+    openDetalle(id);
+  }
+
+  function onWizardTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget || event.propertyName !== 'transform' || panel !== 'list') {
+      return;
+    }
+    setShown('list');
+  }
+
   return (
-    <>
+    <div className="ic-stage">
+      <div className={`ic-panel ic-panel--list${panel !== 'list' ? ' is-away' : ''}`}>
       <PageToolbar
         title={
           <>
@@ -65,16 +157,16 @@ export function IntercompanyScreen() {
               Refrescar
             </button>
             {canCreateFromOrders ? (
-              <Link to="/intercompany/desde-pedido" className="btn btn-sm btn-light">
+              <button type="button" className="btn btn-sm btn-light" onClick={() => openWizard('pedido')}>
                 <KeenIcon className="ki-duotone ki-basket fs-2" paths={4} />
                 Crear desde pedido
-              </Link>
+              </button>
             ) : null}
             {canCreateManual ? (
-              <Link to="/intercompany/nueva" className="btn btn-sm btn-primary">
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => openWizard('manual')}>
                 <KeenIcon className="ki-duotone ki-plus fs-2" paths={2} />
                 Crear solicitud
-              </Link>
+              </button>
             ) : null}
           </>
         }
@@ -83,7 +175,7 @@ export function IntercompanyScreen() {
         <div id="kt_app_content_container" className="app-container container-fluid">
           <div className="card">
             <div className="card-body py-6">
-              {configError != null ? <div className="alert alert-danger">{configError}</div> : null}
+              <ApiErrorAlert message={configError} onRetry={retryConfig} />
               {filters !== null ? (
                 <>
                   <div className="row g-5 mb-5">
@@ -137,7 +229,7 @@ export function IntercompanyScreen() {
                 </>
               ) : null}
 
-              {error != null ? <div className="alert alert-danger">{error}</div> : null}
+              <ApiErrorAlert message={error} onRetry={reload} />
               {loading ? (
                 <div className="text-center py-10">
                   <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
@@ -150,7 +242,7 @@ export function IntercompanyScreen() {
                     rows={rows}
                     vista={filters.vista}
                     search={search}
-                    onOpen={(row) => void navigate(`/intercompany/${row.id}`, { state: { listSearch: params.toString() } })}
+                    onOpen={(row) => openDetalle(row.id)}
                   />
                   <div className="text-muted fs-7 text-end mt-4">{rows.length} solicitud(es) encontrada(s)</div>
                 </>
@@ -159,6 +251,21 @@ export function IntercompanyScreen() {
           </div>
         </div>
       </div>
-    </>
+      </div>
+      {shown !== 'list' ? (
+        <div
+          className={`ic-panel ic-panel--edit${entered ? ' is-in' : ''}`}
+          onTransitionEnd={onWizardTransitionEnd}
+        >
+          {shown === 'manual' ? (
+            <NuevaSolicitudScreen onClose={closeWizard} onCreated={openCreated} />
+          ) : shown === 'pedido' ? (
+            <DesdePedidoScreen onClose={closeWizard} onCreated={openCreated} />
+          ) : detalleId !== null ? (
+            <SolicitudDetalleScreen id={detalleId} onClose={closeDetalle} />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }

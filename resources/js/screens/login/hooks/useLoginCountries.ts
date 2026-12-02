@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api';
+import { apiErrorMessage } from '../../../lib/apiError';
 import type { CatalogEntry } from '../../../types/auth';
 import { labelCountryOptions, normalizeCountryRow, type CountryRow } from '../lib/loginCatalog';
 
@@ -16,7 +17,7 @@ function isCanceled(error: unknown): boolean {
   return axios.isCancel(error) || (axios.isAxiosError(error) && error.code === 'ERR_CANCELED');
 }
 
-export function useLoginCountries(companyId: string, enabled: boolean) {
+export function useLoginCountries(companyGroup: string, enabled: boolean) {
   const [countries, setCountries] = useState<CatalogEntry[]>([]);
   const [sapCode, setSapCode] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -24,14 +25,13 @@ export function useLoginCountries(companyId: string, enabled: boolean) {
   const lastStartedAt = useRef(0);
 
   useEffect(() => {
-    if (!enabled || companyId === '') {
+    if (!enabled || companyGroup === '') {
       return;
     }
 
     let alive = true;
-    const requestedId = companyId;
+    const requestedGroup = companyGroup;
 
-    // No abort al cambiar de compañía: la petición vieja termina sola y se ignora.
     setCatalogLoading(true);
     setCatalogError(null);
     setCountries([]);
@@ -47,7 +47,7 @@ export function useLoginCountries(companyId: string, enabled: boolean) {
         try {
           const res = await api.get<{ statusResult?: boolean; dataResult?: CountryRow[]; messageResult?: string }>(
             '/auth/countries',
-            { params: { companyId: requestedId } },
+            { params: { companyGroup: requestedGroup } },
           );
           if (!alive) {
             return;
@@ -72,8 +72,7 @@ export function useLoginCountries(companyId: string, enabled: boolean) {
           if (!alive || isCanceled(error)) {
             return;
           }
-          const msg = error instanceof Error ? error.message : 'No fue posible cargar los países.';
-          setCatalogError(msg);
+          setCatalogError(apiErrorMessage(error, 'No fue posible cargar los países.'));
         } finally {
           if (alive) {
             setCatalogLoading(false);
@@ -86,7 +85,7 @@ export function useLoginCountries(companyId: string, enabled: boolean) {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [companyId, enabled]);
+  }, [companyGroup, enabled]);
 
   return { countries, sapCode, setSapCode, catalogLoading, catalogError };
 }

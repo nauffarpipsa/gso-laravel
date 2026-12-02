@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isRequestCanceled } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/apiError';
+import { currencyAllowed, defaultCurrencyOf } from '../lib/currencies';
 import { intercompanyApi } from '../lib/intercompanyApi';
 import type { Compania, Contexto, IntercompanyConfig, Sede, UnidadVenta } from '../lib/types';
 
@@ -21,31 +22,46 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
   const [grupo, setGrupo] = useState('');
   const [unidadVenta, setUnidadVenta] = useState<UnidadVenta | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [destino, setDestino] = useState<Destino>({ proveedor: null, headSapcode: '', currency: '' });
+
+  useEffect(() => {
+    const ac = new AbortController();
+    intercompanyApi
+      .contexto(ac.signal)
+      .then(setContexto)
+      .catch((err: unknown) => {
+        if (!isRequestCanceled(err)) {
+          setError(apiErrorMessage(err, 'No fue posible cargar el contexto de la compañía solicitante'));
+        }
+      });
+
+    return () => ac.abort();
+  }, [retryKey]);
 
   useEffect(() => {
     if (config === null) {
       return;
     }
     const ac = new AbortController();
-    Promise.all([intercompanyApi.contexto(ac.signal), intercompanyApi.sedes(ac.signal)])
-      .then(([ctx, rows]) => {
-        setContexto(ctx);
+    intercompanyApi
+      .sedes(ac.signal)
+      .then((rows) => {
         setSedes(rows);
         setDestino((d) => ({
           ...d,
-          currency: d.currency || config.defaultCurrency,
-          headSapcode: d.headSapcode || (rows.some((r) => r.sapCode === config.defaultHeadSapcode) ? config.defaultHeadSapcode : ''),
+          headSapcode:
+            d.headSapcode || (rows.some((r) => r.sapCode === config.defaultHeadSapcode) ? config.defaultHeadSapcode : ''),
         }));
       })
       .catch((err: unknown) => {
         if (!isRequestCanceled(err)) {
-          setError(apiErrorMessage(err, 'No fue posible cargar la compañía solicitante y los almacenes'));
+          setError(apiErrorMessage(err, 'No fue posible cargar los almacenes destino'));
         }
       });
 
     return () => ac.abort();
-  }, [config]);
+  }, [config, retryKey]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -68,7 +84,30 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
       });
 
     return () => ac.abort();
-  }, [grupo, todas]);
+  }, [grupo, todas, retryKey]);
+
+  useEffect(() => {
+    const sessionDefault = defaultCurrencyOf(contexto?.solicitante);
+    setDestino((d) => {
+      if (d.currency !== '' || d.proveedor !== null || sessionDefault === '') {
+        return d;
+      }
+      return { ...d, currency: sessionDefault };
+    });
+  }, [contexto]);
+
+  useEffect(() => {
+    const company = companias?.find((c) => c.companyId === destino.proveedor);
+    setDestino((d) => {
+      if (d.proveedor === null || company === undefined) {
+        return d;
+      }
+      if (currencyAllowed(company, d.currency)) {
+        return d;
+      }
+      return { ...d, currency: defaultCurrencyOf(company) };
+    });
+  }, [destino.proveedor, companias]);
 
   useEffect(() => {
     setUnidadVenta(null);
@@ -86,7 +125,7 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
       });
 
     return () => ac.abort();
-  }, [destino.proveedor]);
+  }, [destino.proveedor, retryKey]);
 
   const requiereAlmacen = almacenObligatorio || contexto?.requiereAlmacen === true;
   const blocker =
@@ -114,6 +153,10 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
     destino,
     setDestino: (patch: Partial<Destino>) => setDestino((d) => ({ ...d, ...patch })),
     error,
+    retry: () => {
+      setError(null);
+      setRetryKey((n) => n + 1);
+    },
     blocker,
   };
 }

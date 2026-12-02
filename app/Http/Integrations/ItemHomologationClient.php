@@ -11,7 +11,7 @@ use RuntimeException;
 /**
  * Proxy Intercompany API: ItemHomologation (Homologación de Afiliadas).
  *
- * URL: {GSO_API}/intercompany/ItemHomologation/{Get|CreateBulk|UpdateBulk|DeleteBulk}
+ * URL: tenant()->api('intercompany') + /intercompany/ItemHomologation/{Get|CreateBulk|UpdateBulk|DeleteBulk}
  */
 final class ItemHomologationClient
 {
@@ -78,7 +78,6 @@ final class ItemHomologationClient
 
     /**
      * @param  array<string, mixed>|null  $query
-     * @param  mixed  $body
      */
     private function send(string $method, string $path, ?array $query, mixed $body): mixed
     {

@@ -4,7 +4,7 @@ El front Laravel usa **un solo** `CanonicalSession` (modelo Pipsa). Pipsa, Pipsa
 
 URLs en [`config/gso-apis.php`](../config/gso-apis.php), no en los perfiles de tenant. Branding/features/login siguen en `config/tenants/{id}.php`.
 
-`LOGIN_DOMAIN`, `LOGIN_COMPANY_NUMBER` y `GSO_API_*` del `.env` solo se aplican al tenant activo (`APP_TENANT`). Cargar `Tenant::fromId('nauffar')` en un deploy Pipsa no hereda ese `.env` (sí usa el mapa compartido + websocket/préstamos de Nauffar).
+`LOGIN_DOMAIN` y `LOGIN_COMPANY_NUMBER` del `.env` solo se aplican al tenant activo (`APP_TENANT`). Las URLs de API no se overlayan: salen de `config/gso-apis.php`. Cargar `Tenant::fromId('nauffar')` en un deploy Pipsa no hereda ese `.env` (sí usa el mapa compartido + websocket/préstamos de Nauffar).
 
 ## Código de ruta (`api_code`)
 

@@ -22,12 +22,34 @@ class CompanyDirectoryTest extends TestCase
         $this->assertSame('Nauffar Germany Doors And Windows', $byId['nauffar']['name']);
         $this->assertSame('pipsa', $byId['nauffar']['authContract']);
         $this->assertSame('DW', $byId['nauffar']['apiCode']);
-        $this->assertSame('NauffarLogin.png', $byId['nauffar']['branding']['logo_asset']);
-        $this->assertSame('Pipsa.jpg', $byId['pipsa']['branding']['logo_asset']);
+        $this->assertSame('media/logos/companies/nauffar/login.png', $byId['nauffar']['branding']['logo_asset']);
+        $this->assertSame('media/logos/companies/pipsa/login.jpg', $byId['pipsa']['branding']['logo_asset']);
         $this->assertSame('Pipsa MFG', $byId['PIMFG']['name']);
         $this->assertSame('PIMFG', $byId['PIMFG']['apiCode']);
-        $this->assertSame('PipsaMFG.png', $byId['PIMFG']['branding']['logo_asset']);
+        $this->assertSame('media/logos/companies/pimfg/login.png', $byId['PIMFG']['branding']['logo_asset']);
         $this->assertArrayNotHasKey('companyNumber', $byId['pipsa']);
+    }
+
+    public function test_resolve_group_code_pi_returns_pipsa_profile(): void
+    {
+        $fallback = Tenant::fromId('nauffar');
+        $tenant = (new CompanyDirectory)->resolve('PI', $fallback);
+
+        $this->assertSame('pipsa', $tenant->id);
+        $this->assertSame('PI', $tenant->apiCode());
+    }
+
+    public function test_from_get_companies_uses_group_as_id(): void
+    {
+        $list = (new CompanyDirectory)->fromGetCompanies([
+            ['companyName' => 'Procesadora Industrial de Plasticos S.A', 'companyGroup' => 'PI'],
+            ['companyName' => 'Nauffar', 'companyGroup' => 'DW'],
+        ]);
+
+        $this->assertSame('PI', $list[0]['id']);
+        $this->assertSame('PI', $list[0]['companyGroup']);
+        $this->assertSame('DW', $list[1]['id']);
+        $this->assertSame('nauffar', $list[1]['branding']['hero_class']);
     }
 
     public function test_resolve_pimfg_normalizes_case(): void

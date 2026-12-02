@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { KeenIcon } from '../../components/KeenIcon';
 import { useKeenBody } from '../../hooks/useKeenBody';
-import { api, ensureCsrf } from '../../lib/api';
+import { api, ensureCsrf, isRequestCanceled } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/apiError';
 import { publicAsset } from '../../lib/assets';
 import { companyBrandingFromId } from '../../lib/companyBranding';
 import { hideBootstrapModal, showBootstrapModal } from '../../lib/keen';
@@ -11,7 +12,7 @@ import type { CanonicalSession, CatalogEntry, CompanyOption, TenantPayload } fro
 import { CompanyHero } from './components/CompanyHero';
 import { useLoginCountries } from './hooks/useLoginCountries';
 
-const LAST_COMPANY_KEY = 'lastSelectedCompanyId';
+const LAST_COMPANY_KEY = 'lastSelectedCompanyGroup';
 const LAST_SAP_KEY = 'lastSelectedSapCode';
 
 function optionValue(entry: CatalogEntry): string {
@@ -24,15 +25,6 @@ function loginReturnPath(from: unknown): string {
   }
 
   return from;
-}
-
-function axiosMessage(error: unknown): string | null {
-  if (typeof error === 'object' && error !== null && 'response' in error) {
-    const response = (error as { response?: { data?: { message?: string } } }).response;
-    return response?.data?.message ?? null;
-  }
-
-  return null;
 }
 
 export function LoginScreen() {
@@ -53,25 +45,26 @@ export function LoginScreen() {
     params.get('expirado') === '1' ? 'Tu sesión ha expirado por inactividad. Inicia sesión de nuevo.' : '',
   );
   const [loading, setLoading] = useState(false);
-  const { countries, sapCode, setSapCode, catalogLoading, catalogError } = useLoginCountries(
-    companyId,
-    companies.length > 0,
-  );
-
   const selectedCompany = useMemo(
     () => companies.find((c) => c.id === companyId) ?? null,
     [companies, companyId],
+  );
+  const companyGroup = selectedCompany?.companyGroup ?? selectedCompany?.apiCode ?? companyId;
+  const { countries, sapCode, setSapCode, catalogLoading, catalogError } = useLoginCountries(
+    companyGroup,
+    companies.length > 0,
   );
   const selectedCountry = useMemo(
     () => countries.find((c) => optionValue(c) === sapCode) ?? countries[0] ?? null,
     [countries, sapCode],
   );
 
-  const fallbackBrand = companyBrandingFromId(companyId);
+  const fallbackBrand = companyBrandingFromId(companyGroup);
   const displayName = selectedCompany?.name ?? fallbackBrand.displayName;
-  const heroClass = selectedCompany?.branding.hero_class ?? (companyId === 'nauffar' ? 'nauffar' : 'pipsa');
+  const heroClass =
+    selectedCompany?.branding.hero_class ?? (companyGroup.toUpperCase() === 'DW' ? 'nauffar' : 'pipsa');
   const logoAsset = selectedCompany?.branding.logo_asset ?? fallbackBrand.heroAsset;
-  const heroUrl = publicAsset(`media/misc/${logoAsset}`);
+  const heroUrl = publicAsset(logoAsset);
 
   useEffect(() => {
     if (modalText !== '') {
@@ -96,46 +89,24 @@ export function LoginScreen() {
     const ac = new AbortController();
     void (async () => {
       try {
-        const boot = await api.get<{ data: TenantPayload }>('/auth/bootstrap', { signal: ac.signal });
-        const list = boot.data.data.companies ?? [];
+        const res = await api.get<{ data: CompanyOption[]; statusResult?: boolean; messageResult?: string }>(
+          '/auth/companies',
+          { signal: ac.signal },
+        );
+        const list = res.data.data ?? [];
         setCompanies(list);
         const last = window.localStorage.getItem(LAST_COMPANY_KEY);
-        const initial =
-          list.find((c) => c.id === last) ??
-          list.find((c) => c.id === boot.data.data.id) ??
-          list[0];
+        const initial = list.find((c) => c.id === last || c.companyGroup === last) ?? list[0];
         if (initial) {
           setCompanyId(initial.id);
         }
-      } catch {
-        setCompanies([
-          {
-            id: 'pipsa',
-            name: 'Procesadora Indrustrial de Plasticos',
-            authContract: 'pipsa',
-            apiCode: 'PI',
-            branding: { title: 'Procesadora Indrustrial de Plasticos', hero_class: 'pipsa', logo_asset: 'Pipsa.jpg' },
-          },
-          {
-            id: 'PIMFG',
-            name: 'Pipsa MFG',
-            authContract: 'pipsa',
-            apiCode: 'PIMFG',
-            branding: { title: 'Pipsa MFG', hero_class: 'pipsa', logo_asset: 'PipsaMFG.png' },
-          },
-          {
-            id: 'nauffar',
-            name: 'Nauffar Germany Doors And Windows SA',
-            authContract: 'pipsa',
-            apiCode: 'DW',
-            branding: {
-              title: 'Nauffar Germany Doors And Windows SA',
-              hero_class: 'nauffar',
-              logo_asset: 'NauffarLogin.png',
-            },
-          },
-        ]);
-        setCompanyId(window.localStorage.getItem(LAST_COMPANY_KEY) ?? 'pipsa');
+      } catch (error) {
+        if (isRequestCanceled(error) || ac.signal.aborted) {
+          return;
+        }
+        setCompanies([]);
+        setModalTitle('Catálogo');
+        setModalText(apiErrorMessage(error, 'No fue posible cargar las compañías de login.'));
       }
     })();
 
@@ -149,7 +120,7 @@ export function LoginScreen() {
         continue;
       }
       const preload = new Image();
-      preload.src = publicAsset(`media/misc/${asset}`);
+      preload.src = publicAsset(asset);
     }
   }, [companies]);
 
@@ -159,7 +130,7 @@ export function LoginScreen() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (selectedCountry === null || companyId === '') {
+    if (selectedCountry === null || companyGroup === '') {
       setModalTitle('Inicio de Sesión');
       setModalText('Selecciona una compañía y un país válidos.');
       return;
@@ -173,20 +144,20 @@ export function LoginScreen() {
       const res = await api.post<{ data: { session: CanonicalSession; tenant: TenantPayload } }>('/auth/login', {
         user,
         password,
-        company: selectedCountry.typeCompany,
+        company: companyGroup,
         country: selectedCountry.countryId,
-        companyCode: selectedCountry.sapCode !== '' ? selectedCountry.sapCode : selectedCountry.countryId,
+        companyCode: selectedCountry.sapCode,
         applicationId: selectedCountry.applicationId,
-        companyId,
-        companyNumber: selectedCountry.companyNumber,
+        companyProductId: selectedCountry.companyProductId,
+        currency: selectedCountry.currency,
+        countryName: selectedCountry.countryName,
       });
-      window.localStorage.setItem(LAST_COMPANY_KEY, companyId);
+      window.localStorage.setItem(LAST_COMPANY_KEY, companyGroup);
       window.localStorage.setItem(LAST_SAP_KEY, optionValue(selectedCountry));
       setAuth(res.data.data.session, res.data.data.tenant);
       void navigate('/');
     } catch (e) {
-      const message =
-        axiosMessage(e) ?? 'No fue posible iniciar sesión. Verifica usuario, clave y el servicio de Auth.';
+      const message = apiErrorMessage(e, 'No fue posible iniciar sesión. Verifica usuario, clave y el servicio de Auth.');
       setModalTitle('Inicio de Sesión');
       setModalText(message);
     } finally {
@@ -340,7 +311,7 @@ export function LoginScreen() {
                     type="submit"
                     id="kt_sign_in_submit"
                     className="btn btn-primary"
-                    disabled={loading || selectedCountry === null || companyId === ''}
+                    disabled={loading || selectedCountry === null || companyGroup === ''}
                     data-kt-indicator={loading ? 'on' : undefined}
                   >
                     <span className="indicator-label">Ingresar</span>

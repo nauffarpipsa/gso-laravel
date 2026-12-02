@@ -6,9 +6,10 @@ import type { IntercompanyConfig } from '../lib/types';
 let cached: Promise<IntercompanyConfig> | null = null;
 
 /** Config del módulo (`.env` del BFF); se pide una vez por carga del SPA. */
-export function useIntercompanyConfig(): { config: IntercompanyConfig | null; error: string | null } {
+export function useIntercompanyConfig(): { config: IntercompanyConfig | null; error: string | null; retry: () => void } {
   const [config, setConfig] = useState<IntercompanyConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -29,7 +30,15 @@ export function useIntercompanyConfig(): { config: IntercompanyConfig | null; er
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryKey]);
 
-  return { config, error };
+  return {
+    config,
+    error,
+    retry: () => {
+      cached = null;
+      setError(null);
+      setRetryKey((n) => n + 1);
+    },
+  };
 }

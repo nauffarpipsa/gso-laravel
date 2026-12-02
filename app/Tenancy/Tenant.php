@@ -167,15 +167,6 @@ final class Tenant
         $baseTemplate = (string) config('gso-apis.shared.base', '');
         $base = $this->interpolate($baseTemplate, $code, '');
 
-        if ($this->id === self::activeIdOrEmpty()) {
-            foreach ([$key, $canonical] as $overrideKey) {
-                $override = config('services.gso.'.$overrideKey);
-                if (is_string($override) && $override !== '') {
-                    return $this->interpolate($override, $code, $base);
-                }
-            }
-        }
-
         $perCompany = config('gso-apis.per_company.'.$canonical);
         if (is_array($perCompany)) {
             $url = $perCompany[$this->id] ?? null;
@@ -187,7 +178,7 @@ final class Tenant
         if ($canonical === 'base') {
             if ($base === '') {
                 throw new RuntimeException(
-                    'Falta gso-apis.shared.base (o GSO_API_BASE) para resolver URLs del tenant'
+                    'Falta gso-apis.shared.base para resolver URLs del tenant'
                 );
             }
 

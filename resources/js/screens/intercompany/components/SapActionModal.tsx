@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ScreenModal } from '../../../components/ScreenModal';
+import { isCrossCompanyPoPair } from '../lib/currencies';
 import { intercompanyApi } from '../lib/intercompanyApi';
 import { todayIso } from '../lib/solicitudStatus';
 import type { IntercompanyConfig, SapResult, Solicitud } from '../lib/types';
 import type { SapKind } from './SapActionBar';
-
-type Moneda = 'HNL' | 'USD';
 
 type SapActionModalProps = {
   kind: SapKind;
@@ -23,18 +22,24 @@ const TITLE: Record<SapKind, string> = {
   facturaProveedor: 'Crear factura de proveedor',
 };
 
-const monedaDe = (s: Solicitud): Moneda => (s.currency === 'USD' ? 'USD' : 'HNL');
-
 export function SapActionModal({ kind, solicitud, config, onConfirm, onClose }: SapActionModalProps) {
   const sinFlete = solicitud.headSapcode !== null && config.skipFreightHeadSapcodes.includes(solicitud.headSapcode);
+  const crossPo = isCrossCompanyPoPair(
+    solicitud.customerCompanyId,
+    solicitud.supplierCompanyId,
+    config.crossCompanyPoIds,
+  );
+  const solicitudCurrency = solicitud.currency;
   const [freight, setFreight] = useState(0);
-  const [currency, setCurrency] = useState<Moneda>(monedaDe(solicitud));
+  const [currency, setCurrency] = useState<string>(solicitud.currency === 'USD' ? 'USD' : 'HNL');
   const [freightUsd, setFreightUsd] = useState(sinFlete ? 0 : solicitud.freightUsd);
   const [date, setDate] = useState(todayIso());
 
+  const poCurrency = crossPo ? currency : solicitudCurrency;
+  const needsFreightUsd = kind === 'pedidoCompra' && poCurrency === 'USD' && !sinFlete;
   const invalid =
     (kind === 'factura' && !(freight >= 0)) ||
-    (kind === 'pedidoCompra' && currency === 'USD' && !(freightUsd >= 0)) ||
+    (needsFreightUsd && !(freightUsd >= 0)) ||
     (kind === 'facturaProveedor' && date === '');
 
   function confirm() {
@@ -42,9 +47,10 @@ export function SapActionModal({ kind, solicitud, config, onConfirm, onClose }: 
     const runners: Record<SapKind, () => Promise<SapResult>> = {
       factura: () => intercompanyApi.factura(id, sinFlete ? 0 : freight),
       entregaSaliente: () => intercompanyApi.entregaSaliente(id),
-      pedidoCompra: () => intercompanyApi.pedidoCompra(id, currency, currency === 'USD' ? freightUsd : null),
+      pedidoCompra: () =>
+        intercompanyApi.pedidoCompra(id, poCurrency, poCurrency === 'USD' ? freightUsd : null),
       entregaEntrante: () => intercompanyApi.entregaEntrante(id),
-      facturaProveedor: () => intercompanyApi.facturaProveedor(id, date, currency),
+      facturaProveedor: () => intercompanyApi.facturaProveedor(id, date, null),
     };
     onConfirm(runners[kind]);
   }
@@ -86,19 +92,26 @@ export function SapActionModal({ kind, solicitud, config, onConfirm, onClose }: 
 
       {kind === 'pedidoCompra' ? (
         <div className="d-flex flex-column gap-5">
-          <div>
-            <label htmlFor="sap-currency" className="form-label fw-semibold required">Moneda del pedido</label>
-            <select
-              id="sap-currency"
-              className="form-select form-select-solid"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Moneda)}
-            >
-              <option value="HNL" disabled={solicitud.currency === 'USD'}>HNL</option>
-              <option value="USD">USD</option>
-            </select>
-          </div>
-          {currency === 'USD' && !sinFlete ? (
+          {crossPo ? (
+            <div>
+              <label htmlFor="sap-currency" className="form-label fw-semibold required">Moneda del pedido</label>
+              <select
+                id="sap-currency"
+                className="form-select form-select-solid"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                <option value="HNL" disabled={solicitud.currency === 'USD'}>HNL</option>
+                <option value="USD">USD</option>
+              </select>
+              <div className="form-text">Solo en este par de compañías se puede convertir el pedido de HNL a USD.</div>
+            </div>
+          ) : (
+            <p className="mb-0">
+              El pedido de compra se creará en la moneda de la solicitud ({solicitudCurrency}).
+            </p>
+          )}
+          {poCurrency === 'USD' && !sinFlete ? (
             <div>
               <label htmlFor="sap-freight-usd" className="form-label fw-semibold required">Flete (USD)</label>
               <input
@@ -127,18 +140,7 @@ export function SapActionModal({ kind, solicitud, config, onConfirm, onClose }: 
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
-          <div>
-            <label htmlFor="sap-inv-currency" className="form-label fw-semibold required">Moneda</label>
-            <select
-              id="sap-inv-currency"
-              className="form-select form-select-solid"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Moneda)}
-            >
-              <option value="HNL">HNL</option>
-              <option value="USD">USD</option>
-            </select>
-          </div>
+          <p className="mb-0 text-muted">La factura de proveedor usa la moneda del pedido de compra.</p>
         </div>
       ) : null}
 

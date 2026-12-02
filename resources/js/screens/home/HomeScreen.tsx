@@ -31,7 +31,8 @@ export function HomeScreen() {
                 Hola, <span data-no-translate>{session?.userName}</span>. Usa el menú para abrir los módulos.
               </p>
               <p className="text-muted fs-7 mb-0" data-no-translate>
-                {session?.company} · {session?.country} · {session?.companyNumber}
+                {session?.company} · {session?.country} · {session?.companyCode} · {session?.companyNumber}
+                {session?.currency ? ` · ${session.currency}` : ''}
               </p>
             </div>
           </div>

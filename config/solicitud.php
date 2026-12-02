@@ -12,9 +12,9 @@ return [
 
     'currencies' => env('SOLICITUD_CURRENCIES', 'HNL,USD'),
     'default_currency' => env('SOLICITUD_DEFAULT_CURRENCY', 'HNL'),
+    'cross_company_po_ids' => env('SOLICITUD_CROSS_COMPANY_PO_IDS', '3100000,3000000'),
 
     'sales_org_ids' => env('SOLICITUD_SALES_ORG_ID', ''),
-    'sales_order_doc_type' => env('SOLICITUD_SALES_ORDER_DOC_TYPE', '114'),
     'default_head_sapcode' => env('SOLICITUD_DEFAULT_HEAD_SAPCODE', ''),
     'fecha_rango_dias' => (int) env('SOLICITUD_FECHA_RANGO_DIAS', 7),
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router';
+import { Navigate } from 'react-router';
 import { KeenIcon } from '../../components/KeenIcon';
 import { PdfViewerModal } from '../../components/PdfViewerModal';
 import { ScreenModal } from '../../components/ScreenModal';
@@ -7,6 +7,7 @@ import { usePermission } from '../../hooks/usePermission';
 import { useScreenAccess } from '../../hooks/useScreenAccess';
 import { apiErrorFlag, apiErrorMessage } from '../../lib/apiError';
 import { useAuthStore } from '../../stores/auth';
+import { ApiErrorAlert } from './components/ApiErrorAlert';
 import { BusyOverlay } from './components/BusyOverlay';
 import { LineasTable, sumLotes, type LineaDraft, type ModoLineas } from './components/LineasTable';
 import { LotesModal } from './components/LotesModal';
@@ -36,34 +37,29 @@ const BUSY_TITLE: Record<SapKind | 'confirmar' | 'rechazar' | 'lotes', string> =
 };
 
 function buildDraft(detalle: SolicitudDetalle | null): Map<number, LineaDraft> {
-  const pendiente = detalle !== null && workflowOf(detalle.cabecera) === 'SENT';
-
   return new Map(
     (detalle?.lineas ?? []).map((l) => [
       l.id,
-      { quantityConfirmed: pendiente && l.quantityConfirmed === 0 ? l.quantityRequested : l.quantityConfirmed, lotes: l.lotes },
+      { quantityConfirmed: l.quantityConfirmed, lotes: l.lotes },
     ]),
   );
 }
 
-function parseId(raw: string | undefined): number | null {
-  const id = Number(raw);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
+type Props = {
+  id: number;
+  onClose: () => void;
+};
 
-export function SolicitudDetalleScreen() {
+export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
   const tenant = useAuthStore((s) => s.tenant);
   const allowed = useScreenAccess('/intercompany') && tenant?.features.solicitud === true;
-  const solicitudId = parseId(useParams().id);
-  const location = useLocation();
-  const listSearch = (location.state as { listSearch?: string } | null)?.listSearch ?? '';
 
   const canConfirm = usePermission(PERM.confirmar);
   const canReject = usePermission(PERM.rechazar);
   const canFactura = usePermission(PERM.crearFactura);
-  const { config, error: configError } = useIntercompanyConfig();
+  const { config, error: configError, retry: retryConfig } = useIntercompanyConfig();
   const { detalle, loading, error, reload } = useSolicitudDetalle(allowed ? solicitudId : null);
-  const reservas = useLotReservations(solicitudId ?? 0, config?.reservasEnabled === true);
+  const reservas = useLotReservations(solicitudId, config?.reservasEnabled === true);
 
   const [draftSource, setDraftSource] = useState<SolicitudDetalle | null>(null);
   const [draft, setDraft] = useState<Map<number, LineaDraft>>(new Map());
@@ -92,7 +88,8 @@ export function SolicitudDetalleScreen() {
     esProveedor && workflow === 'SENT' && canConfirm ? 'confirmar' : puedeReasignar && reasignando ? 'reasignar' : 'lectura';
 
   useEffect(() => {
-    if (modo !== 'confirmar') {
+    const previo = s?.invSapcode ?? '';
+    if (modo !== 'confirmar' && previo === '') {
       return;
     }
     const ac = new AbortController();
@@ -100,20 +97,30 @@ export function SolicitudDetalleScreen() {
       .unidadesInventario(ac.signal)
       .then((rows) => {
         setUnidades(rows);
-        if (rows.length === 1) {
-          setInvSapcode(rows[0].invSapcode);
+        if (modo !== 'confirmar') {
+          return;
         }
+        setInvSapcode((current) => {
+          if (current !== '') {
+            return current;
+          }
+          if (previo !== '' && rows.some((u) => u.invSapcode === previo)) {
+            return previo;
+          }
+
+          return rows.length === 1 ? rows[0].invSapcode : '';
+        });
       })
       .catch((err: unknown) => {
-        if (!ac.signal.aborted) {
+        if (!ac.signal.aborted && modo === 'confirmar') {
           setNotice({ tone: 'danger', text: apiErrorMessage(err, 'No fue posible cargar las unidades de inventario') });
         }
       });
 
     return () => ac.abort();
-  }, [modo]);
+  }, [modo, s?.invSapcode]);
 
-  if (!allowed || solicitudId === null) {
+  if (!allowed) {
     return <Navigate to="/intercompany" replace />;
   }
 
@@ -145,14 +152,6 @@ export function SolicitudDetalleScreen() {
       next.set(lineaId, { ...current, ...patch });
       return next;
     });
-  }
-
-  function setQuantity(lineaId: number, value: number) {
-    const linea = lineas.find((l) => l.id === lineaId);
-    if (linea === undefined) {
-      return;
-    }
-    updateDraft(lineaId, { quantityConfirmed: Math.max(0, Math.min(Math.floor(value) || 0, linea.quantityRequested)) });
   }
 
   async function run(title: string, action: () => Promise<SapResult>, onSuccess?: () => void) {
@@ -210,6 +209,7 @@ export function SolicitudDetalleScreen() {
   return (
     <>
       <PageToolbar
+        shell={false}
         title={
           <>
             Solicitud #{solicitudId}
@@ -219,10 +219,10 @@ export function SolicitudDetalleScreen() {
         crumb="Solicitud Intercompany"
         actions={
           <>
-            <Link to={`/intercompany${listSearch !== '' ? `?${listSearch}` : ''}`} className="btn btn-sm btn-light">
+            <button type="button" className="btn btn-sm btn-light" onClick={onClose}>
               <KeenIcon className="ki-duotone ki-arrow-left fs-2" paths={2} />
               Volver
-            </Link>
+            </button>
             <button type="button" className="btn btn-sm btn-light-primary" onClick={() => void reload()} disabled={loading || busy !== null}>
               <KeenIcon className="ki-duotone ki-arrows-circle fs-2" paths={2} />
               Refrescar
@@ -236,8 +236,8 @@ export function SolicitudDetalleScreen() {
       />
       <div id="kt_app_content" className="app-content flex-column-fluid">
         <div id="kt_app_content_container" className="app-container container-fluid">
-          {configError !== null ? <div className="alert alert-danger">{configError}</div> : null}
-          {error !== null ? <div className="alert alert-danger">{error}</div> : null}
+          <ApiErrorAlert message={configError} onRetry={retryConfig} />
+          <ApiErrorAlert message={error} onRetry={() => void reload()} />
           {notice !== null ? (
             <div className={`alert alert-${notice.tone} d-flex align-items-center justify-content-between`}>
               <span>{notice.text}</span>
@@ -276,52 +276,38 @@ export function SolicitudDetalleScreen() {
                   {!esProveedor ? (
                     <div className="text-muted fs-7 mb-3">Vista de solicitante: solo consulta.</div>
                   ) : null}
+                  <UnidadInventarioField
+                    modo={modo}
+                    saved={s.invSapcode}
+                    unidades={unidades}
+                    value={invSapcode}
+                    onChange={setInvSapcode}
+                  />
                   <LineasTable
                     lineas={lineas}
                     confirmed={s.confirmed}
                     modo={modo}
                     draft={draft}
-                    onQuantity={setQuantity}
                     onLotes={setLotesDe}
                   />
                 </div>
 
                 {modo === 'confirmar' ? (
-                  <div className="card-footer d-flex flex-wrap align-items-end justify-content-between gap-5">
-                    <div className="w-100 mw-350px">
-                      <label htmlFor="ic-inv" className="form-label fw-semibold required">Unidad de inventario</label>
-                      <select
-                        id="ic-inv"
-                        className="form-select form-select-solid"
-                        value={invSapcode}
-                        onChange={(e) => setInvSapcode(e.target.value)}
-                      >
-                        <option value="">Seleccione…</option>
-                        {unidades.map((u) => (
-                          <option key={u.invSapcode} value={u.invSapcode}>
-                            {u.invSapcode} — {u.description}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="d-flex flex-column align-items-end gap-2">
-                      {confirmBlocker !== null ? <span className="text-muted fs-7">{confirmBlocker}</span> : null}
-                      <div className="d-flex gap-3">
-                        {canReject ? (
-                          <button type="button" className="btn btn-light-danger" disabled={busy !== null} onClick={() => setPregunta('rechazar')}>
-                            Rechazar
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={busy !== null || confirmBlocker !== null}
-                          onClick={() => setPregunta('confirmar')}
-                        >
-                          Confirmar cantidades
-                        </button>
-                      </div>
-                    </div>
+                  <div className="card-footer d-flex flex-wrap align-items-center justify-content-end gap-3">
+                    {confirmBlocker !== null ? <span className="text-muted fs-7 me-auto">{confirmBlocker}</span> : null}
+                    {canReject ? (
+                      <button type="button" className="btn btn-light-danger" disabled={busy !== null} onClick={() => setPregunta('rechazar')}>
+                        Rechazar
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busy !== null || confirmBlocker !== null}
+                      onClick={() => setPregunta('confirmar')}
+                    >
+                      Confirmar cantidades
+                    </button>
                   </div>
                 ) : null}
 
@@ -353,12 +339,15 @@ export function SolicitudDetalleScreen() {
         <LotesModal
           solicitudId={solicitudId}
           linea={lotesDe}
-          target={targetOf(lotesDe)}
+          target={modo === 'confirmar' ? lotesDe.quantityRequested : targetOf(lotesDe)}
           assigned={modo === 'lectura' ? lotesDe.lotes : (draft.get(lotesDe.id)?.lotes ?? [])}
           readOnly={modo === 'lectura'}
           reservas={reservas}
           onSave={(lotes) => {
-            updateDraft(lotesDe.id, { lotes });
+            updateDraft(lotesDe.id, {
+              lotes,
+              ...(modo === 'confirmar' ? { quantityConfirmed: sumLotes(lotes) } : {}),
+            });
             setLotesDe(null);
           }}
           onClose={() => setLotesDe(null)}
@@ -415,5 +404,57 @@ export function SolicitudDetalleScreen() {
 
       {busy !== null ? <BusyOverlay title={busy} /> : null}
     </>
+  );
+}
+
+function unidadInventarioLabel(code: string, unidades: UnidadInventario[]): string {
+  const match = unidades.find((u) => u.invSapcode === code);
+  return match !== undefined && match.description !== '' ? `${match.invSapcode} — ${match.description}` : code;
+}
+
+function UnidadInventarioField({
+  modo,
+  saved,
+  unidades,
+  value,
+  onChange,
+}: {
+  modo: ModoLineas;
+  saved: string | null;
+  unidades: UnidadInventario[];
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  if (modo === 'confirmar') {
+    return (
+      <div className="row g-3 mb-5">
+        <div className="col-md-6">
+          <label htmlFor="ic-inv" className="form-label fw-semibold required">
+            Unidad de inventario
+          </label>
+          <select id="ic-inv" className="form-select form-select-solid" value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="">Seleccione…</option>
+            {unidades.map((u) => (
+              <option key={u.invSapcode} value={u.invSapcode}>
+                {u.invSapcode} — {u.description}
+              </option>
+            ))}
+          </select>
+          <div className="form-text">Almacén de donde saldrá el inventario al confirmar.</div>
+        </div>
+      </div>
+    );
+  }
+
+  const code = saved ?? '';
+  if (code === '') {
+    return null;
+  }
+
+  return (
+    <div className="mb-5">
+      <div className="text-muted fs-7 fw-semibold">Unidad de inventario</div>
+      <div className="fw-bold fs-6">{unidadInventarioLabel(code, unidades)}</div>
+    </div>
   );
 }

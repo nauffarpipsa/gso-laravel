@@ -1,15 +1,29 @@
 import { isAxiosError } from 'axios';
 
-/** Mensaje `{message}` del BFF (SolicitudException, validación 422, etc.) o el fallback. */
+/** Mensaje del BFF (`message` o `messageResult`). Un 503 sin texto es el servicio que no alcanzó a responder. */
 export function apiErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError(error)) {
-    const data = error.response?.data as { message?: unknown } | undefined;
+    const data = error.response?.data as { message?: unknown; messageResult?: unknown } | undefined;
     if (typeof data?.message === 'string' && data.message !== '') {
       return data.message;
+    }
+    if (typeof data?.messageResult === 'string' && data.messageResult !== '') {
+      return data.messageResult;
+    }
+    if (error.code === 'ECONNABORTED' || error.response?.status === 503) {
+      return 'El servicio tardó demasiado en responder. Intenta de nuevo.';
     }
   }
 
   return fallback;
+}
+
+/** Fallos de contacto/timeout del BFF: el usuario puede reintentar la misma consulta. */
+export function isRetryableApiError(message: string): boolean {
+  return (
+    message.includes('No fue posible contactar la API intercompany') ||
+    message.includes('El servicio tardó demasiado en responder')
+  );
 }
 
 /** Campo extra del cuerpo de error (ej. `allowReassignLots`, `isInconsistent`). */

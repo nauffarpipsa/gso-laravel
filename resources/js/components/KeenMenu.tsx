@@ -6,10 +6,11 @@ import {
   pushRecentPage,
   readRecentPages,
   recordMenuTarget,
+  retainRecentPages,
   subscribeRecentPages,
   type RecentPage,
 } from '../lib/recentPages';
-import { isRegisteredSpaPath, spaPathByLabel } from '../lib/spaRoutes';
+import { isRegisteredSpaPath } from '../lib/spaRoutes';
 import type { MenuNode } from '../types/auth';
 import { KeenIcon } from './KeenIcon';
 
@@ -36,13 +37,9 @@ function MenuGlyph({ depth, label }: { depth: number; label: string }) {
 }
 
 function isMigratedSpaLeaf(item: MenuNode): boolean {
-  if (spaPathByLabel(item.label) != null) {
-    return true;
-  }
-
   const router = (item.routerLink ?? item.route ?? '').trim();
 
-  return router !== '' && isRegisteredSpaPath(router);
+  return router !== '' && router !== '/' && isRegisteredSpaPath(router);
 }
 
 function LeafLink({ item, depth }: { item: MenuNode; depth: number }) {
@@ -149,8 +146,9 @@ function RecentLink({ page }: { page: RecentPage }) {
   );
 }
 
-function RecientesSection() {
-  const pages = useSyncExternalStore(subscribeRecentPages, readRecentPages, () => []);
+function RecientesSection({ allowed }: { allowed: ReadonlySet<string> | null }) {
+  const stored = useSyncExternalStore(subscribeRecentPages, readRecentPages, () => []);
+  const pages = allowed == null ? stored : stored.filter((page) => allowed.has(page.url));
 
   return (
     <div data-kt-menu-trigger="click" className="menu-item here show menu-accordion">
@@ -180,22 +178,26 @@ function RecientesSection() {
   );
 }
 
-function findLabelForSpaPath(items: MenuNode[], path: string): string | null {
-  for (const item of items) {
-    const target = resolveMenuTarget(item);
-    if (target.kind === 'spa' && target.to === path) {
-      return item.label;
-    }
-    const nested = item.items;
-    if (nested != null && nested.length > 0) {
-      const found = findLabelForSpaPath(nested, path);
-      if (found != null) {
-        return found;
+/** Rutas exactas del menú. Una hija (`/roles/nuevo`) no entra. */
+function menuSpaPaths(items: MenuNode[]): Map<string, string> {
+  const paths = new Map<string, string>();
+
+  const walk = (nodes: MenuNode[]): void => {
+    for (const node of nodes) {
+      const target = resolveMenuTarget(node);
+      if (target.kind === 'spa' && target.to !== '/') {
+        paths.set(target.to, node.label);
+      }
+      const nested = node.items;
+      if (nested != null && nested.length > 0) {
+        walk(nested);
       }
     }
-  }
+  };
 
-  return null;
+  walk(items);
+
+  return paths;
 }
 
 /**
@@ -203,18 +205,36 @@ function findLabelForSpaPath(items: MenuNode[], path: string): string | null {
  */
 export function KeenMenu({ items }: KeenMenuProps) {
   const location = useLocation();
+  const paths = menuSpaPaths(items);
+  if (items.length > 0) {
+    paths.set('/', 'Home');
+  }
+  const allowed = paths.size === 0 ? null : new Set(paths.keys());
+  const menuKey = [...paths.entries()].map(([url, titulo]) => `${url}\t${titulo}`).join('\n');
 
   useEffect(() => {
-    const path = location.pathname;
-    if (path === '/login') {
+    if (menuKey === '') {
       return;
     }
 
-    const titulo = path === '/' ? 'Home' : (findLabelForSpaPath(items, path) ?? path);
-    pushRecentPage({ url: path, titulo, kind: 'spa' });
-    // Solo al cambiar de ruta SPA; `items` se lee del render actual.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- evitar reescritura si el array menú cambia de referencia
-  }, [location.pathname]);
+    const known = new Map<string, string>();
+    for (const row of menuKey.split('\n')) {
+      const splitAt = row.indexOf('\t');
+      if (splitAt <= 0) {
+        continue;
+      }
+      known.set(row.slice(0, splitAt), row.slice(splitAt + 1));
+    }
+
+    retainRecentPages(new Set(known.keys()));
+
+    const titulo = known.get(location.pathname);
+    if (titulo == null) {
+      return;
+    }
+
+    pushRecentPage({ url: location.pathname, titulo, kind: 'spa' });
+  }, [location.pathname, menuKey]);
 
   return (
     <>
@@ -223,7 +243,6 @@ export function KeenMenu({ items }: KeenMenuProps) {
           to="/"
           className={({ isActive }) => (isActive ? 'menu-link active' : 'menu-link')}
           end
-          onClick={() => pushRecentPage({ url: '/', titulo: 'Home', kind: 'spa' })}
         >
           <span className="menu-icon">
             <KeenIcon className="ki-duotone ki-home fs-2" paths={2} />
@@ -232,7 +251,7 @@ export function KeenMenu({ items }: KeenMenuProps) {
         </NavLink>
       </div>
 
-      <RecientesSection />
+      <RecientesSection allowed={allowed} />
 
       <div className="menu-item pt-5">
         <div className="menu-content">

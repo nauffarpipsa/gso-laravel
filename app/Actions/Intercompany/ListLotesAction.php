@@ -18,33 +18,54 @@ final class ListLotesAction
     ) {}
 
     /**
-     * @return list<array{lote: string, available: float, productDescription: string}>
+     * @return array{
+     *     lotes: list<array{lote: string, available: float, productDescription: string}>,
+     *     meta: array{url: string, sede: string, area: string, companyCode: string}
+     * }
      */
     public function execute(IntercompanySession $session, string $productId): array
     {
         $location = $this->companies->logisticsLocation($session);
-        $rows = $this->client->productLots($productId, $location['sede'], $location['area'], $session->requireCompanyNumber());
+        $companyNumber = $session->requireCompanyNumber();
+        $rows = $this->client->productLots($productId, $location['sede'], $location['area'], $companyNumber);
 
         $lots = [];
         foreach ($rows as $row) {
-            $lote = self::lotKey(SolicitudMapper::text($row['stock'] ?? ''), SolicitudMapper::text($row['batch'] ?? ''));
+            $lote = SolicitudMapper::lotId(self::lotKey(
+                SolicitudMapper::text($row['stock'] ?? ''),
+                SolicitudMapper::text($row['batch'] ?? ''),
+                SolicitudMapper::text($row['lote'] ?? ''),
+            ));
             $amount = SolicitudMapper::number($row['amount'] ?? 0);
             $rowProduct = SolicitudMapper::text($row['producId'] ?? $row['productId'] ?? '');
-            if ($lote === '' || $amount <= 0 || ($rowProduct !== '' && $rowProduct !== $productId)) {
+            if ($amount <= 0 || ($rowProduct !== '' && $rowProduct !== $productId)) {
                 continue;
             }
-            $lots[] = [
+            if (isset($lots[$lote])) {
+                $lots[$lote]['available'] += $amount;
+
+                continue;
+            }
+            $lots[$lote] = [
                 'lote' => $lote,
                 'available' => $amount,
                 'productDescription' => SolicitudMapper::text($row['productoDescription'] ?? ''),
             ];
         }
 
-        return $lots;
+        return [
+            'lotes' => array_values($lots),
+            'meta' => [
+                'url' => $this->client->productLotsUrl($productId, $location['sede'], $location['area'], $companyNumber),
+                'sede' => $location['sede'],
+                'area' => $location['area'],
+                'companyCode' => $companyNumber,
+            ],
+        ];
     }
 
-    /** "CODIGO-ARTICULO/P3254027" → "P3254027"; si no, batch o stock. */
-    private static function lotKey(string $stock, string $batch): string
+    /** "CODIGO-ARTICULO/P3254027" → "P3254027". stock y batch vacíos → "" (inventario sin lote). */
+    private static function lotKey(string $stock, string $batch, string $lote = ''): string
     {
         if (str_contains($stock, '/')) {
             $parts = explode('/', $stock);
@@ -52,6 +73,9 @@ final class ListLotesAction
             if ($suffix !== '') {
                 return $suffix;
             }
+        }
+        if ($lote !== '' && ! str_contains($lote, '/')) {
+            return $lote;
         }
 
         return $batch !== '' ? $batch : $stock;

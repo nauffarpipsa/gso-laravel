@@ -1,0 +1,98 @@
+/* Slide listado ↔ wizard/detalle y paso 1 ↔ 2 (paridad con GSO solicitud.css). */
+
+.ic-stage {
+  position: relative;
+  overflow-x: hidden;
+  min-height: calc(100vh - 200px);
+}
+
+.ic-panel,
+.ic-paso {
+  width: 100%;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ic-panel--list {
+  position: relative;
+  transform: translateX(0);
+  opacity: 1;
+  z-index: 1;
+}
+
+.ic-panel--list.is-away {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ic-panel--edit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ic-panel--edit.is-in {
+  position: relative;
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ic-pasos {
+  position: relative;
+  overflow-x: hidden;
+}
+
+.ic-paso.is-current {
+  position: relative;
+  transform: translateX(0);
+  opacity: 1;
+  z-index: 2;
+}
+
+.ic-paso.is-behind,
+.ic-paso.is-ahead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ic-paso.is-behind {
+  transform: translateX(-100%);
+}
+
+.ic-paso.is-ahead {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ic-panel,
+  .ic-paso {
+    transition: none;
+  }
+}
+
+.ic-lote-avisos {
+  z-index: 1100;
+}
+
+.ic-pedido-detail__body {
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--bs-gray-200);
+  border-radius: 0.475rem;
+  padding: 0.85rem 1rem;
+  margin: 0.35rem 0.5rem 0.75rem;
+}

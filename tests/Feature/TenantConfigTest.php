@@ -69,8 +69,8 @@ class TenantConfigTest extends TestCase
         $this->assertSame('PIMFG', $tenant->id);
         $this->assertSame('pipsa', $tenant->authContract());
         $this->assertSame('PIMFG', $tenant->apiCode());
-        $this->assertSame('PipsaMFG.png', $tenant->branding()['logo_asset']);
-        $this->assertSame('media/logos/images.svg', $tenant->branding()['menu_logo_asset']);
+        $this->assertSame('media/logos/companies/pimfg/login.png', $tenant->branding()['logo_asset']);
+        $this->assertSame('media/logos/companies/pimfg/menu.svg', $tenant->branding()['menu_logo_asset']);
         $this->assertSame('http://192.168.10.81:8023/api/PIMFG/Auth', $tenant->api('login'));
         $this->assertSame('http://192.168.10.81:4002', $tenant->api('websocket'));
         $this->assertSame('http://192.168.10.81:8030/api/', $tenant->api('prestamos'));

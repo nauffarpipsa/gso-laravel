@@ -15,8 +15,8 @@ return [
     'branding' => [
         'title' => 'Pipsa MFG',
         'hero_class' => 'pipsa',
-        'logo_asset' => 'PipsaMFG.png',
-        'menu_logo_asset' => 'media/logos/images.svg',
+        'logo_asset' => 'media/logos/companies/pimfg/login.png',
+        'menu_logo_asset' => 'media/logos/companies/pimfg/menu.svg',
     ],
     'login' => [
         'domain' => 'promasa.hn',

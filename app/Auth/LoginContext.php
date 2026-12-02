@@ -13,5 +13,7 @@ final class LoginContext
         public readonly string $applicationId = '',
         public readonly string $domain = '',
         public readonly string $companyNumber = '',
+        public readonly string $currency = '',
+        public readonly string $countryName = '',
     ) {}
 }

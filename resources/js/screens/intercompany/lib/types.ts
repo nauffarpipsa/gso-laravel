@@ -8,6 +8,14 @@ export type IntercompanyConfig = {
   skipFreightHeadSapcodes: string[];
   reservasEnabled: boolean;
   salesOrgIds: string[];
+  crossCompanyPoIds: string[];
+};
+
+export type MonedaCompania = {
+  currencyCode: string;
+  currencyName: string;
+  symbol: string;
+  isDefault: boolean;
 };
 
 export type Compania = {
@@ -18,6 +26,7 @@ export type Compania = {
   companyGroup: string;
   companyProductId: string;
   purchaseOrderPossible: boolean;
+  listCurrencies: MonedaCompania[];
 };
 
 export type Contexto = {
@@ -109,6 +118,13 @@ export type LoteDisponible = {
   lote: string;
   available: number;
   productDescription: string;
+};
+
+export type LotesMeta = {
+  url: string;
+  sede: string;
+  area: string;
+  companyCode: string;
 };
 
 export type Reserva = {

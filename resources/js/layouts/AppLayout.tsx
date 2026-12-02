@@ -8,6 +8,7 @@ import { UserPreferencesModal } from '../components/UserPreferencesModal';
 import { useKeenBody } from '../hooks/useKeenBody';
 import { useSessionHeartbeat } from '../hooks/useSessionHeartbeat';
 import { publicAsset } from '../lib/assets';
+import { companyLogoFolder } from '../lib/companyBranding';
 import { appBasePath } from '../lib/config';
 import { destroyKeenNode, initKeenShell, releaseDesktopSidebarInlineStyles, toggleSidebarMinimize } from '../lib/keen';
 import { countryFlagFile } from '../lib/menuIcons';
@@ -59,8 +60,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
     }
   }
 
-  const flag = publicAsset(`media/logos/${countryFlagFile(session?.country ?? '', session?.company ?? '')}`);
-  const menuLogo = publicAsset(tenant?.branding.menu_logo_asset ?? 'media/logos/images.svg');
+  const flag = publicAsset(
+    `media/logos/companies/${companyLogoFolder(tenant?.id ?? session?.company)}/${countryFlagFile(session?.country ?? '', session?.company ?? '')}`,
+  );
+  const menuLogo = publicAsset(tenant?.branding.menu_logo_asset ?? 'media/logos/companies/pipsa/menu.svg');
   const year = new Date().getFullYear();
 
   return (

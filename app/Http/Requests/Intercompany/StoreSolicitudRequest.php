@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\Intercompany;
 
-use App\Intercompany\SolicitudConfig;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * Manual (`intercompany.solicitudes.store`) o desde pedidos (`...store-pedido`, exige origin y almacén).
@@ -25,7 +23,7 @@ final class StoreSolicitudRequest extends FormRequest
 
         return [
             'supplierCompanyId' => ['required', 'integer', 'min:1'],
-            'currency' => ['required', 'string', Rule::in(app(SolicitudConfig::class)->currencies())],
+            'currency' => ['required', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
             'headSapcode' => [$fromOrders ? 'required' : 'nullable', 'string', 'max:30'],
             'details' => ['required', 'array', 'min:1', 'max:1000'],
             'details.*.itemCode' => ['required', 'string', 'max:60'],
@@ -41,6 +39,13 @@ final class StoreSolicitudRequest extends FormRequest
             'origin.*.items.*.productId' => ['required', 'string', 'max:60'],
             'origin.*.items.*.quantity' => ['required', 'numeric', 'gt:0'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->currency)) {
+            $this->merge(['currency' => strtoupper(trim($this->currency))]);
+        }
     }
 
     private function fromOrders(): bool

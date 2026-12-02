@@ -58,13 +58,14 @@ final class CreateFacturaAction
         $freightToSave = round($freight + $contribution, 2);
         $total = round(self::subtotal($details) + $freightToSave, 2);
 
-        $response = $this->sap->directSale($this->payload($header, $details, $freight, $contribution, $id));
+        $sentOvId = $this->directSaleDocumentId($id);
+        $response = $this->sap->directSale($this->payload($header, $details, $freight, $contribution, $id, $sentOvId));
         if (! $response->ok()) {
             $this->failDirectSale($id, $response);
         }
 
-        $ovId = SapDocument::documentId($response, ['baseBusinessTransactionDocumentId', 'ovId']);
-        if ($ovId === null) {
+        $ovId = SapDocument::documentId($response, ['baseBusinessTransactionDocumentId', 'ovId']) ?? $sentOvId;
+        if ($ovId === '') {
             if (SapDocument::isInconsistentResponse($response)) {
                 $this->solicitudes->tryUpdate($id, self::inconsistentPayload($response));
             }
@@ -134,11 +135,21 @@ final class CreateFacturaAction
     }
 
     /**
+     * DirectSales: YYYYMM-DD-{id} (ej. 202611-20-1579). El ovId es este id enviado.
+     */
+    private function directSaleDocumentId(int $id): string
+    {
+        $now = new DateTimeImmutable('now', $this->config->timezone());
+
+        return $now->format('Ym').'-'.$now->format('d').'-'.$id;
+    }
+
+    /**
      * @param  array<string, mixed>  $header
      * @param  list<array<string, mixed>>  $details
      * @return array<string, mixed>
      */
-    private function payload(array $header, array $details, float $freight, float $contribution, int $id): array
+    private function payload(array $header, array $details, float $freight, float $contribution, int $id, string $documentId): array
     {
         $saleSapcode = SolicitudMapper::scalar($header['saleSapcode'] ?? null)
             ?? throw new SolicitudException('La solicitud no tiene saleSapcode (unidad de venta) configurado');
@@ -172,7 +183,7 @@ final class CreateFacturaAction
             ];
             $lots = array_filter(
                 is_array($line['requestsDetailsLotes'] ?? null) ? $line['requestsDetailsLotes'] : [],
-                fn ($lot) => is_array($lot) && SolicitudMapper::text($lot['lote'] ?? '') !== '' && SolicitudMapper::number($lot['quantity'] ?? 0) > 0,
+                fn ($lot) => is_array($lot) && SolicitudMapper::number($lot['quantity'] ?? 0) > 0,
             );
             if ($lots === []) {
                 $items[] = [...$base, 'identifiedStockId' => '', 'quantity' => (int) round($quantity), ...$tax];
@@ -182,7 +193,7 @@ final class CreateFacturaAction
             foreach ($lots as $lot) {
                 $items[] = [
                     ...$base,
-                    'identifiedStockId' => SolicitudMapper::text($lot['lote']),
+                    'identifiedStockId' => SolicitudMapper::lotId($lot['lote'] ?? ''),
                     'quantity' => (int) round(SolicitudMapper::number($lot['quantity'])),
                     ...$tax,
                 ];
@@ -202,7 +213,7 @@ final class CreateFacturaAction
         $now = new DateTimeImmutable('now', $this->config->timezone());
 
         return [
-            'baseBusinessTransactionDocumentId' => $now->format('Ym-d-His'),
+            'baseBusinessTransactionDocumentId' => $documentId,
             'proposedInvoiceDate' => $now->format('Y-m-d'),
             'cai1' => '',
             'cotizacion' => (string) $id,

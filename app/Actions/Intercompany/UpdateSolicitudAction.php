@@ -137,9 +137,9 @@ final class UpdateSolicitudAction
     {
         $out = [];
         foreach ($lots as $lot) {
-            $key = trim((string) $lot['lote']);
+            $key = SolicitudMapper::lotId($lot['lote'] ?? '');
             $quantity = (float) $lot['quantity'];
-            if ($key === '' || $quantity <= 0) {
+            if ($quantity <= 0) {
                 continue;
             }
             $out[] = ['id' => (int) ($lot['id'] ?? 0), 'lote' => $key, 'quantity' => $quantity, 'itemCode' => $itemCode];

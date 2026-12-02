@@ -34,6 +34,7 @@ final class ProductCatalog
             $companyNumber = SolicitudMapper::text($row['companyProductId'] ?? '')
                 ?: throw new SolicitudException('La compañía proveedora no tiene un id configurado para cargar productos');
             $party = ['providerCompanyId' => (string) $supplierCompanyId, 'buyerCompanyId' => $session->companyCode];
+            $this->companies->assertCurrency((string) $supplierCompanyId, $currency, $session);
             try {
                 $priceCatalog = $this->prices->load((string) $supplierCompanyId, $session->companyCode, $currency);
             } catch (SolicitudException $e) {

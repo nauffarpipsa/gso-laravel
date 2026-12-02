@@ -38,7 +38,7 @@ Do **not** use this skill for React/SPA work (use `react-19-practices`) or Engra
 4. **No business Eloquent** — SQLite/local DB only for sessions/cache/jobs. Domain data stays in external APIs.
 5. **Auth unificado** — un solo `PipsaAuthAdapter`. URLs desde `config/gso-apis.php` + `tenant()->apiCode()` (`PI`/`PIMFG`/`DW`); never hardcode `/api/PI` in controllers.
 6. **Tenancy fail-fast** — required tenant fields (`APP_TENANT`, `api_code`, `auth.contract`, API URLs) throw if missing. No silent default to `pipsa` / `''`. Feature flags may default off.
-7. **PSR-12 + Pint + PHP 8.4** — typed properties, `readonly` value objects where useful, return types everywhere. Runtime: 8.4.27 (WAMP `8.4.27.1`) until 8.4 security EOL.
+7. **PSR-12 + Pint + PHP 8.5** — typed properties, `readonly` value objects where useful, return types everywhere. Runtime: 8.5.13 (WAMP `php-8.5.13`) until 8.5 security EOL. Do not move to 8.6 until Laravel 13 lists it.
 8. **Tests** — Feature: route + `Http::fake`. Unit: adapters/indexers without bootstrapping HTTP. Mirror [`tests/Unit/AuthAdaptersTest.php`](../../../gso-laravel/tests/Unit/AuthAdaptersTest.php).
 9. **Secrets** — only `.env`; license keys and tokens never committed. Persist durable decisions with `engram-persist` (no secrets).
 

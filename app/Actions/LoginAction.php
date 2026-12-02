@@ -14,6 +14,7 @@ use App\Http\Integrations\AuthApiClient;
 use App\Tenancy\CompanyDirectory;
 use App\Tenancy\Tenant;
 use Illuminate\Http\Client\ConnectionException;
+use InvalidArgumentException;
 use RuntimeException;
 
 final class LoginAction
@@ -26,11 +27,11 @@ final class LoginAction
     ) {}
 
     /**
-     * @param  array{user: string, password: string, company: string, country: string, companyCode: string, applicationId: string, companyId?: string, companyNumber?: string}  $input
+     * @param  array{user: string, password: string, company: string, country: string, companyCode: string, applicationId: string, companyId?: string, companyProductId?: string, companyNumber?: string, currency?: string, countryName?: string}  $input
      */
     public function execute(array $input): CanonicalSession
     {
-        $tenant = $this->companies->resolve($input['companyId'] ?? null, $this->tenant);
+        $tenant = $this->resolveTenant($input);
         $adapter = AuthAdapterFactory::forTenant($tenant);
         $login = $tenant->login();
         $domain = (string) ($login['domain'] ?? '');
@@ -39,20 +40,25 @@ final class LoginAction
             throw new RuntimeException('LOGIN_DOMAIN no está configurado para esta compañía');
         }
 
-        $companyNumber = trim((string) ($input['companyNumber'] ?? ''));
+        $companyNumber = trim((string) ($input['companyProductId'] ?? ''));
         if ($companyNumber === '') {
-            $companyNumber = (string) ($login['company_number'] ?? '');
+            $companyNumber = trim((string) ($login['company_number'] ?? ''));
+        }
+        if ($companyNumber === '') {
+            $companyNumber = trim((string) ($input['companyNumber'] ?? ''));
         }
 
         $context = new LoginContext(
             user: $input['user'],
             password: $input['password'],
             countryCode: $input['country'],
-            company: $input['company'],
+            company: $tenant->apiCode(),
             companyCode: $input['companyCode'],
             applicationId: (string) $input['applicationId'],
             domain: $domain,
             companyNumber: $companyNumber,
+            currency: strtoupper(trim((string) ($input['currency'] ?? ''))),
+            countryName: trim((string) ($input['countryName'] ?? '')),
         );
 
         try {
@@ -73,5 +79,22 @@ final class LoginAction
         $this->store->put($session, $tenant->id);
 
         return $session;
+    }
+
+    /**
+     * @param  array{company: string, companyId?: string}  $input
+     */
+    private function resolveTenant(array $input): Tenant
+    {
+        $selector = trim((string) ($input['companyId'] ?? ''));
+        if ($selector === '') {
+            $selector = trim($input['company']);
+        }
+
+        try {
+            return $this->companies->resolve($selector !== '' ? $selector : null, $this->tenant);
+        } catch (InvalidArgumentException) {
+            return $this->tenant;
+        }
     }
 }

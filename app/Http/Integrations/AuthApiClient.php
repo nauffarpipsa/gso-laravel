@@ -68,6 +68,27 @@ final class AuthApiClient
     }
 
     /**
+     * Combobox de compañía: GET {api}/intercompany/Company/GetCompanies (8023, sin groupCode).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ConnectionException
+     */
+    public function loginCompanies(Tenant $tenant): array
+    {
+        $url = rtrim($tenant->api('api'), '/').'/intercompany/Company/GetCompanies';
+
+        $response = Http::acceptJson()
+            ->timeout(30)
+            ->connectTimeout(10)
+            ->get($url);
+
+        return $this->catalogPayload($response->json());
+    }
+
+    /**
+     * Combobox de país: GET {api}/{groupCode}/Country/GetByCompany.
+     *
      * @return array<string, mixed>
      *
      * @throws ConnectionException
@@ -81,7 +102,14 @@ final class AuthApiClient
             ->connectTimeout(10)
             ->get($base.'/Country/GetByCompany');
 
-        $json = $response->json();
+        return $this->catalogPayload($response->json());
+    }
+
+    /**
+     * @return array{statusResult: bool, dataResult: list<array<string, mixed>>, messageResult: string}
+     */
+    private function catalogPayload(mixed $json): array
+    {
         if (! is_array($json)) {
             return [
                 'statusResult' => false,
@@ -90,25 +118,21 @@ final class AuthApiClient
             ];
         }
 
-        $rows = $this->extractCountryRows($json);
-
         $failed = ($json['statusResult'] ?? null) === false
             || ($json['isCorrect'] ?? null) === false;
 
         return [
             'statusResult' => ! $failed,
-            'dataResult' => $rows,
+            'dataResult' => $this->extractRows($json),
             'messageResult' => (string) ($json['messageResult'] ?? $json['message'] ?? ''),
         ];
     }
 
     /**
-     * Pipsa: statusResult + dataResult. Nauffar legado: isCorrect + data (lista o un objeto).
-     *
      * @param  array<string, mixed>  $json
      * @return list<array<string, mixed>>
      */
-    private function extractCountryRows(array $json): array
+    private function extractRows(array $json): array
     {
         $rows = $json['dataResult'] ?? $json['data'] ?? [];
         if (is_array($rows) && ! array_is_list($rows)) {

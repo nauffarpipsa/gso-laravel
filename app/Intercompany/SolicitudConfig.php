@@ -31,21 +31,39 @@ final class SolicitudConfig
     }
 
     /**
+     * Texto de SOLICITUD_SALES_ORG_ID tal cual el .env (el input de la pantalla).
+     *
+     * @return list<string>
+     */
+    public function salesOrgLabels(): array
+    {
+        $parts = self::csv((string) config('solicitud.sales_org_ids'));
+        if ($parts === []) {
+            throw new SolicitudException('Configure SOLICITUD_SALES_ORG_ID en .env para consultar pedidos', 500);
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Ids numéricos para SalesOrders/Created. "3031000 OPERACIONES" → 3031000.
+     *
      * @return list<string>
      */
     public function salesOrgIds(): array
     {
-        $ids = self::csv((string) config('solicitud.sales_org_ids'));
+        $ids = [];
+        foreach ($this->salesOrgLabels() as $part) {
+            if (preg_match('/^(\d+)/', $part, $m) === 1) {
+                $ids[] = $m[1];
+            }
+        }
+        $ids = array_values(array_unique($ids));
         if ($ids === []) {
             throw new SolicitudException('Configure SOLICITUD_SALES_ORG_ID en .env para consultar pedidos', 500);
         }
 
         return $ids;
-    }
-
-    public function salesOrderDocType(): string
-    {
-        return trim((string) config('solicitud.sales_order_doc_type'));
     }
 
     public function defaultHeadSapcode(): string
@@ -120,6 +138,31 @@ final class SolicitudConfig
         return (bool) config('solicitud.reservas_enabled');
     }
 
+    /**
+     * Par HN donde una empresa puede crear el pedido de compra de la otra (HNL↔USD).
+     *
+     * @return list<string>
+     */
+    public function crossCompanyPoIds(): array
+    {
+        $ids = self::csv((string) config('solicitud.cross_company_po_ids'));
+
+        return $ids !== [] ? $ids : ['3100000', '3000000'];
+    }
+
+    public function isCrossCompanyPoPair(string $customerCompanyId, string $supplierCompanyId): bool
+    {
+        $customer = trim($customerCompanyId);
+        $supplier = trim($supplierCompanyId);
+        if ($customer === '' || $supplier === '' || $customer === $supplier) {
+            return false;
+        }
+
+        $ids = $this->crossCompanyPoIds();
+
+        return in_array($customer, $ids, true) && in_array($supplier, $ids, true);
+    }
+
     public function outboundWaitSeconds(): int
     {
         return max(0, (int) config('solicitud.outbound_wait_seconds'));
@@ -137,7 +180,8 @@ final class SolicitudConfig
             'fechaRangoDias' => $this->fechaRangoDias(),
             'skipFreightHeadSapcodes' => $this->skipFreightHeadSapcodes(),
             'reservasEnabled' => $this->reservasEnabled(),
-            'salesOrgIds' => self::csv((string) config('solicitud.sales_org_ids')),
+            'salesOrgIds' => $this->salesOrgLabels(),
+            'crossCompanyPoIds' => $this->crossCompanyPoIds(),
         ];
     }
 

@@ -48,24 +48,6 @@ const IntercompanyScreen = lazy(async () => {
   return { default: mod.IntercompanyScreen };
 });
 
-const NuevaSolicitudScreen = lazy(async () => {
-  const mod = await import('./screens/intercompany/NuevaSolicitudScreen');
-
-  return { default: mod.NuevaSolicitudScreen };
-});
-
-const DesdePedidoScreen = lazy(async () => {
-  const mod = await import('./screens/intercompany/DesdePedidoScreen');
-
-  return { default: mod.DesdePedidoScreen };
-});
-
-const SolicitudDetalleScreen = lazy(async () => {
-  const mod = await import('./screens/intercompany/SolicitudDetalleScreen');
-
-  return { default: mod.SolicitudDetalleScreen };
-});
-
 function ScreenFallback({ label }: { label: string }) {
   return (
     <div className="d-flex flex-column flex-center py-20">
@@ -96,12 +78,25 @@ export function App() {
   useEffect(() => {
     const ac = new AbortController();
     api
-      .get<{ data: { session: CanonicalSession; tenant: TenantPayload } }>('/auth/me', { signal: ac.signal })
+      .get<{
+        data: { session: CanonicalSession | null; tenant?: TenantPayload };
+        expired?: boolean;
+        message?: string;
+      }>('/auth/me', { signal: ac.signal })
       .then((res) => {
         if (ac.signal.aborted) {
           return;
         }
-        setAuth(res.data.data.session, res.data.data.tenant);
+        if (res.data.expired === true && !window.location.pathname.endsWith('/login')) {
+          const expiredQs = res.data.message?.includes('inactividad') ? '?expirado=1' : '';
+          window.location.assign(`${appBasePath() === '/' ? '' : appBasePath()}/login${expiredQs}`);
+          return;
+        }
+        const session = res.data.data.session;
+        const tenant = res.data.data.tenant;
+        if (session != null && tenant != null) {
+          setAuth(session, tenant);
+        }
       })
       .catch((error: unknown) => {
         if (isRequestCanceled(error) || ac.signal.aborted) {
@@ -202,31 +197,12 @@ export function App() {
                 <IntercompanyScreen />
               </Suspense>
             }
-          />
-          <Route
-            path="/intercompany/nueva"
-            element={
-              <Suspense fallback={<ScreenFallback label="nueva solicitud" />}>
-                <NuevaSolicitudScreen />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/intercompany/desde-pedido"
-            element={
-              <Suspense fallback={<ScreenFallback label="solicitud desde pedido" />}>
-                <DesdePedidoScreen />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/intercompany/:id"
-            element={
-              <Suspense fallback={<ScreenFallback label="solicitud" />}>
-                <SolicitudDetalleScreen />
-              </Suspense>
-            }
-          />
+          >
+            <Route index element={<></>} />
+            <Route path="nueva" element={<Navigate to="/intercompany" replace />} />
+            <Route path="desde-pedido" element={<Navigate to="/intercompany" replace />} />
+            <Route path=":id" element={<></>} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

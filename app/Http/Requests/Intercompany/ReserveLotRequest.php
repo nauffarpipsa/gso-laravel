@@ -18,7 +18,7 @@ final class ReserveLotRequest extends FormRequest
     {
         return [
             'articulo' => ['required', 'string', 'max:60'],
-            'lote' => ['required', 'string', 'max:80'],
+            'lote' => ['nullable', 'string', 'max:80'],
             'cantidad' => ['required', 'integer', 'min:1'],
             'disponible' => ['required', 'integer', 'min:0'],
         ];

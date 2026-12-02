@@ -32,7 +32,6 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="GSO_IDLE_SECONDS" value="1200"/>
-        <env name="GSO_API_INTERCOMPANY" value=""/>
         <env name="SOLICITUD_RESERVAS_ENABLED" value="true"/>
         <env name="SOLICITUD_SALES_ORG_ID" value="3031000"/>
         <env name="PULSE_ENABLED" value="false"/>

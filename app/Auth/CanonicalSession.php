@@ -45,6 +45,8 @@ final class CanonicalSession
             'companyCode' => (string) ($data['companyCode'] ?? $data['context']['companyCode'] ?? ''),
             'companyNumber' => (string) ($data['companyNumber'] ?? $data['context']['companyNumber'] ?? ''),
             'applicationId' => (string) ($data['applicationId'] ?? $data['context']['applicationId'] ?? ''),
+            'currency' => (string) ($data['currency'] ?? $data['context']['currency'] ?? ''),
+            'countryName' => (string) ($data['countryName'] ?? $data['context']['countryName'] ?? ''),
         ];
 
         /** @var array<string, mixed> $user */
@@ -156,6 +158,8 @@ final class CanonicalSession
             'companyCode' => $this->context['companyCode'] ?? '',
             'companyNumber' => $this->context['companyNumber'] ?? '',
             'applicationId' => $this->context['applicationId'] ?? '',
+            'currency' => $this->context['currency'] ?? '',
+            'countryName' => $this->context['countryName'] ?? '',
             'permissionById' => $this->permissionById,
             'permissionButtonsByFatherId' => $this->permissionButtonsByFatherId,
             'permissionPathActive' => $this->permissionPathActive,

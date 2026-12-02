@@ -42,7 +42,7 @@ final class LotReservations
         $result = $this->client->reserve([
             'userId' => $session->userName,
             'articleId' => $input['articulo'],
-            'lotId' => $input['lote'],
+            'lotId' => SolicitudMapper::lotId($input['lote'] ?? ''),
             'quantity' => $input['cantidad'],
             'area' => $location['area'],
             'warehouse' => $location['sede'],

@@ -32,10 +32,14 @@ export type PedidoSeleccion = {
   requestedQuantity: number;
 };
 
+export function pedidoLineKey(orderId: string, linea: { orderLineCode: string; productCode: string }): string {
+  return `${orderId}|${linea.orderLineCode}|${linea.productCode}`;
+}
+
 export function flattenPedidos(pedidos: Pedido[]): PedidoSeleccion[] {
   return pedidos.flatMap((pedido) =>
     pedido.lineas.map((linea) => ({
-      key: `${pedido.orderId}|${linea.orderLineCode}|${linea.productCode}`,
+      key: pedidoLineKey(pedido.orderId, linea),
       orderId: pedido.orderId,
       customerId: pedido.accountCode,
       customerName: pedido.accountDescription,

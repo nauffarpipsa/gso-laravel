@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeenIcon } from '../../components/KeenIcon';
 import { usePermission } from '../../hooks/usePermission';
-import { useScreenAccess } from '../../hooks/useScreenAccess';
 import { apiErrorMessage } from '../../lib/apiError';
-import { useAuthStore } from '../../stores/auth';
+import { ApiErrorAlert } from './components/ApiErrorAlert';
 import { BusyOverlay } from './components/BusyOverlay';
 import { ConsolidadoTable } from './components/ConsolidadoTable';
 import { DestinoForm } from './components/DestinoForm';
 import { PageToolbar } from './components/PageToolbar';
 import { PedidosTable } from './components/PedidosTable';
+import { SolicitanteField } from './components/SolicitanteField';
+import { WizardPasos } from './components/WizardPasos';
 import { useDestino } from './hooks/useDestino';
 import { useIntercompanyConfig } from './hooks/useIntercompanyConfig';
 import { usePedidos } from './hooks/usePedidos';
@@ -25,14 +25,16 @@ import { PERM } from './lib/permissions';
 import { addDaysIso, formatInteger, formatWeight, todayIso, totalWeightKg } from './lib/solicitudStatus';
 import type { ProductoPeso } from './lib/types';
 
-export function DesdePedidoScreen() {
-  const tenant = useAuthStore((s) => s.tenant);
-  const allowed = useScreenAccess('/intercompany') && tenant?.features.solicitud === true;
+type Props = {
+  onClose: () => void;
+  onCreated: (id: number) => void;
+};
+
+export function DesdePedidoScreen({ onClose, onCreated }: Props) {
   const canCreate = usePermission(PERM.crearDesdePedido);
   const canElegirProveedor = usePermission(PERM.elegirProveedor);
   const canFiltrarGrupo = usePermission(PERM.filtrarGrupo);
-  const navigate = useNavigate();
-  const { config, error: configError } = useIntercompanyConfig();
+  const { config, error: configError, retry: retryConfig } = useIntercompanyConfig();
   const destino = useDestino(config, { todas: canElegirProveedor, almacenObligatorio: true });
   const { pedidos, advertencias, loading, error: pedidosError, loaded, load } = usePedidos();
 
@@ -46,15 +48,24 @@ export function DesdePedidoScreen() {
   const [weightsLoading, setWeightsLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const autoLoaded = useRef(false);
+  const pesosKey = useRef('');
 
   useEffect(() => {
-    if (config === null) {
+    if (config === null || autoLoaded.current) {
       return;
     }
+    autoLoaded.current = true;
     const today = todayIso();
-    setHasta((value) => value || today);
-    setDesde((value) => value || addDaysIso(today, -config.fechaRangoDias));
-  }, [config]);
+    const from = addDaysIso(today, -config.fechaRangoDias);
+    setHasta(today);
+    setDesde(from);
+    void load(from, today);
+  }, [config, load]);
+
+  const setLineaQty = useCallback((key: string, quantity: number) => {
+    setQty((prev) => setQuantity(prev, key, quantity));
+  }, []);
 
   const lineas = useMemo(() => flattenPedidos(pedidos), [pedidos]);
   const count = selectedCount(qty);
@@ -72,6 +83,10 @@ export function DesdePedidoScreen() {
     if (paso !== 2 || proveedor === null || productCodes.length === 0) {
       return;
     }
+    const key = `${proveedor}|${productCodesKey}`;
+    if (pesosKey.current === key) {
+      return;
+    }
     const ac = new AbortController();
     setWeightsLoading(true);
     setWeightsError(null);
@@ -79,6 +94,7 @@ export function DesdePedidoScreen() {
       .pesos(proveedor, productCodes)
       .then((rows) => {
         if (!ac.signal.aborted) {
+          pesosKey.current = key;
           setWeights(rows);
         }
       })
@@ -94,15 +110,15 @@ export function DesdePedidoScreen() {
       });
 
     return () => ac.abort();
-  }, [paso, proveedor, productCodes]);
+  }, [paso, proveedor, productCodes, productCodesKey]);
 
-  if (!allowed || !canCreate) {
-    return <Navigate to="/intercompany" replace />;
+  if (!canCreate) {
+    return null;
   }
 
   async function buscar() {
     setQty(new Map());
-    await load(desde, hasta);
+    await load(desde, hasta, true);
   }
 
   async function cargarPesos() {
@@ -112,7 +128,9 @@ export function DesdePedidoScreen() {
     setWeightsLoading(true);
     setWeightsError(null);
     try {
-      setWeights(await intercompanyApi.pesos(proveedor, productCodes));
+      const rows = await intercompanyApi.pesos(proveedor, productCodes);
+      pesosKey.current = `${proveedor}|${productCodesKey}`;
+      setWeights(rows);
     } catch (err) {
       setWeightsError(apiErrorMessage(err, 'No fue posible actualizar los pesos'));
     } finally {
@@ -138,7 +156,11 @@ export function DesdePedidoScreen() {
         true,
       );
       const id = result.data.id;
-      void navigate(id != null ? `/intercompany/${id}` : '/intercompany');
+      if (id != null) {
+        onCreated(id);
+      } else {
+        onClose();
+      }
     } catch (err) {
       setSubmitError(apiErrorMessage(err, 'No fue posible crear la solicitud'));
     } finally {
@@ -149,6 +171,7 @@ export function DesdePedidoScreen() {
   return (
     <>
       <PageToolbar
+        shell={false}
         title={
           <>
             Crear solicitud desde pedido
@@ -158,10 +181,10 @@ export function DesdePedidoScreen() {
         crumb="Solicitud Intercompany"
         actions={
           paso === 1 ? (
-            <Link to="/intercompany" className="btn btn-sm btn-light">
+            <button type="button" className="btn btn-sm btn-light" onClick={onClose}>
               <KeenIcon className="ki-duotone ki-arrow-left fs-2" paths={2} />
               Volver al listado
-            </Link>
+            </button>
           ) : (
             <button type="button" className="btn btn-sm btn-light" onClick={() => setPaso(1)}>
               <KeenIcon className="ki-duotone ki-arrow-left fs-2" paths={2} />
@@ -170,13 +193,16 @@ export function DesdePedidoScreen() {
           )
         }
       />
-      <div id="kt_app_content" className="app-content flex-column-fluid">
-        <div id="kt_app_content_container" className="app-container container-fluid">
-          {configError !== null ? <div className="alert alert-danger">{configError}</div> : null}
-          {destino.error !== null ? <div className="alert alert-danger">{destino.error}</div> : null}
+      <div className="app-content flex-column-fluid">
+        <div className="app-container container-fluid">
+          <ApiErrorAlert message={configError} onRetry={retryConfig} />
+          <ApiErrorAlert message={destino.error} onRetry={destino.retry} />
           {submitError !== null ? <div className="alert alert-danger">{submitError}</div> : null}
 
-          {config !== null && paso === 1 ? (
+          {config !== null ? (
+            <WizardPasos
+              paso={paso}
+              paso1={
             <div className="card">
               <div className="card-header min-h-50px">
                 <h3 className="card-title fw-bold fs-5">
@@ -187,13 +213,7 @@ export function DesdePedidoScreen() {
               <div className="card-body py-6">
                 <div className="row g-5 mb-5 align-items-end">
                   <div className="col-md-3">
-                    <label className="form-label fw-semibold">Compañía solicitante</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-solid"
-                      value={destino.contexto?.solicitante.companyName ?? 'Cargando…'}
-                      readOnly
-                    />
+                    <SolicitanteField title={destino.contexto?.solicitante.companyName} />
                   </div>
                   <div className="col-md-3">
                     <label className="form-label fw-semibold">Org. ventas</label>
@@ -244,13 +264,13 @@ export function DesdePedidoScreen() {
                     Algunas organizaciones de venta no respondieron: {advertencias.join(' · ')}
                   </div>
                 ) : null}
-                {pedidosError !== null ? <div className="alert alert-danger">{pedidosError}</div> : null}
+                <ApiErrorAlert message={pedidosError} onRetry={() => void load(desde, hasta, true)} />
 
                 {loaded ? (
                   <>
                     <p className="text-muted fs-7 mb-3">
-                      Marque las líneas y ajuste la <strong>cantidad a solicitar</strong> (puede ser menor a la del pedido).
-                      Pueden ser de diferentes pedidos y clientes.
+                      Expanda cada pedido para ver sus líneas. Marque y ajuste la <strong>cantidad a solicitar</strong>{' '}
+                      (puede ser menor a la del pedido). Pueden ser de diferentes pedidos y clientes.
                     </p>
                     <div className="mb-4" style={{ maxWidth: 460 }}>
                       <input
@@ -265,22 +285,19 @@ export function DesdePedidoScreen() {
                   </>
                 ) : null}
 
-                {loading ? (
+                {(loading || !loaded) && pedidos.length === 0 && pedidosError === null ? (
                   <div className="text-center py-10">
                     <span className="spinner-border text-primary" role="status" aria-hidden="true"></span>
                     <p className="text-muted fw-semibold mt-3 mb-0">Cargando pedidos…</p>
                   </div>
                 ) : null}
-                {loaded && !loading ? (
+                {loaded && (!loading || pedidos.length > 0) ? (
                   <PedidosTable
-                    rows={lineas}
+                    pedidos={pedidos}
                     qty={qty}
                     search={search}
-                    onQuantity={(key, quantity) => setQty((prev) => setQuantity(prev, key, quantity))}
+                    onQuantity={setLineaQty}
                   />
-                ) : null}
-                {!loaded && !loading ? (
-                  <p className="text-muted text-center py-10 mb-0">Indique el rango y busque los pedidos de venta.</p>
                 ) : null}
               </div>
               <div className="card-footer d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -296,9 +313,8 @@ export function DesdePedidoScreen() {
                 </div>
               </div>
             </div>
-          ) : null}
-
-          {config !== null && paso === 2 ? (
+              }
+              paso2={
             <div className="card">
               <div className="card-header min-h-50px">
                 <h3 className="card-title fw-bold fs-5">
@@ -339,7 +355,6 @@ export function DesdePedidoScreen() {
                       </div>
                     </div>
                     <DestinoForm
-                      config={config}
                       destino={destino}
                       mostrarGrupo={canFiltrarGrupo && !canElegirProveedor}
                       disabled={busy !== null}
@@ -350,7 +365,7 @@ export function DesdePedidoScreen() {
                 <p className="text-muted fs-8 mb-4">
                   Resumen de lo que se enviará. Para ajustar cantidades, vuelva al paso anterior.
                 </p>
-                <ConsolidadoTable rows={details} currency={destino.destino.currency} />
+                <ConsolidadoTable rows={details} />
               </div>
               <div className="card-footer d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <span className="text-muted fs-7">{destino.blocker ?? 'Revise destino y artículos antes de crear.'}</span>
@@ -365,6 +380,8 @@ export function DesdePedidoScreen() {
                 </button>
               </div>
             </div>
+              }
+            />
           ) : null}
         </div>
       </div>

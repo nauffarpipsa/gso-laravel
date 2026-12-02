@@ -11,7 +11,7 @@ use RuntimeException;
 /**
  * Proxy Intercompany API: ContributionCategory.
  *
- * URL: {GSO_API}/intercompany/ContributionCategory/{Get|CreateBulk|UpdateBulk|DeleteBulk}
+ * URL: tenant()->api('intercompany') + /intercompany/ContributionCategory/{Get|CreateBulk|UpdateBulk|DeleteBulk}
  */
 final class ContributionCategoryClient
 {
@@ -78,7 +78,6 @@ final class ContributionCategoryClient
 
     /**
      * @param  array<string, mixed>|null  $query
-     * @param  mixed  $body
      */
     private function send(string $method, string $path, ?array $query, mixed $body): mixed
     {

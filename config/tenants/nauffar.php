@@ -15,15 +15,15 @@ return [
     'branding' => [
         'title' => 'Nauffar Germany Doors And Windows',
         'hero_class' => 'nauffar',
-        'logo_asset' => 'NauffarLogin.png',
-        'menu_logo_asset' => 'media/misc/NauffarLogoLogin.jpg',
+        'logo_asset' => 'media/logos/companies/nauffar/login.png',
+        'menu_logo_asset' => 'media/logos/companies/nauffar/menu.jpg',
     ],
     'login' => [
         'domain' => 'promasa.hn',
         'company_number' => '103',
     ],
     'features' => [
-        'solicitud' => false,
+        'solicitud' => true,
         'contributions' => false,
         'operaciones' => false,
         'prestamos' => true,

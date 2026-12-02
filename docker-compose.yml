@@ -1,0 +1,30 @@
+# Pegar en Portainer → Stacks → Add stack → Web editor.
+# No uses "build": Portainer no tiene el Dockerfile de esta PC.
+#
+# Antes de Deploy:
+#   1. El repo de test debe estar en /home/administrator/projects/gso/test
+#   2. Deben existir las carpetas de los volumes (si no, Docker las crea vacías como root)
+#   3. Completar .env EN EL SERVER (no copiar el de Windows)
+#   4. public/build compilado (npm run build) y vendor (composer install)
+
+services:
+  gso:
+    image: serversideup/php:8.5.13-fpm-nginx
+    container_name: gso-test
+    restart: unless-stopped
+    ports:
+      - "3005:80"
+    environment:
+      SSL_MODE: "off"
+      NGINX_HTTP_PORT: "80"
+      NGINX_WEBROOT: "/var/www/html/public"
+      NGINX_CLIENT_MAX_BODY_SIZE: "32M"
+      PHP_MEMORY_LIMIT: "256M"
+      PHP_UPLOAD_MAX_FILE_SIZE: "32M"
+      PHP_POST_MAX_SIZE: "32M"
+      PHP_MAX_EXECUTION_TIME: "300"
+      PHP_OPCACHE_ENABLE: "1"
+      AUTORUN_ENABLED: "false"
+    volumes:
+      - /home/administrator/projects/gso/test:/var/www/html
+      - /home/administrator/projects/apiauthorization/uploads:/var/www/html/Corporativo/uploads

@@ -4,12 +4,17 @@ type PageToolbarProps = {
   title: ReactNode;
   crumb: string;
   actions?: ReactNode;
+  /** false: panel deslizante (evita ids duplicados de Keen mientras anima). */
+  shell?: boolean;
 };
 
-export function PageToolbar({ title, crumb, actions }: PageToolbarProps) {
+export function PageToolbar({ title, crumb, actions, shell = true }: PageToolbarProps) {
   return (
-    <div id="kt_app_toolbar" className="app-toolbar py-3 py-lg-6">
-      <div id="kt_app_toolbar_container" className="app-container container-fluid d-flex flex-stack flex-wrap gap-3">
+    <div id={shell ? 'kt_app_toolbar' : undefined} className="app-toolbar py-3 py-lg-6">
+      <div
+        id={shell ? 'kt_app_toolbar_container' : undefined}
+        className="app-container container-fluid d-flex flex-stack flex-wrap gap-3"
+      >
         <div className="page-title d-flex flex-column justify-content-center flex-wrap me-3">
           <h1 className="page-heading d-flex align-items-center text-gray-900 fw-bold fs-3 my-0">{title}</h1>
           <ul className="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">

@@ -121,6 +121,17 @@ export function recordMenuTarget(titulo: string, target: MenuTarget): void {
   }
 }
 
+/** Quita de recientes las rutas que no son una vista del menú. */
+export function retainRecentPages(allowed: ReadonlySet<string>): void {
+  const current = readRecentPages();
+  const next = current.filter((page) => allowed.has(page.url));
+  if (next.length === current.length) {
+    return;
+  }
+
+  writeSnapshot(next);
+}
+
 export function clearRecentPages(): void {
   if (typeof window === 'undefined') {
     return;

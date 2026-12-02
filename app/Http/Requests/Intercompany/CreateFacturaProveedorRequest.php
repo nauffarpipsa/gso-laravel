@@ -18,7 +18,14 @@ final class CreateFacturaProveedorRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date_format:Y-m-d'],
-            'currency' => ['nullable', 'in:HNL,USD'],
+            'currency' => ['nullable', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->currency)) {
+            $this->merge(['currency' => strtoupper(trim($this->currency))]);
+        }
     }
 }

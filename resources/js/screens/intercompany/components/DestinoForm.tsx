@@ -1,27 +1,21 @@
 import type { DestinoState } from '../hooks/useDestino';
-import type { IntercompanyConfig } from '../lib/types';
+import { MonedaField } from './MonedaField';
+import { SolicitanteField } from './SolicitanteField';
 
 type DestinoFormProps = {
-  config: IntercompanyConfig;
   destino: DestinoState;
   mostrarGrupo: boolean;
   disabled?: boolean;
 };
 
-export function DestinoForm({ config, destino, mostrarGrupo, disabled = false }: DestinoFormProps) {
+export function DestinoForm({ destino, mostrarGrupo, disabled = false }: DestinoFormProps) {
   const d = destino.destino;
   const companias = destino.companias;
 
   return (
     <div className="row g-4 align-items-end">
       <div className="col-md-4">
-        <label className="form-label fw-semibold mb-1">Compañía solicitante</label>
-        <input
-          type="text"
-          className="form-control form-control-solid form-control-sm"
-          value={destino.contexto?.solicitante.companyName ?? 'Cargando…'}
-          readOnly
-        />
+        <SolicitanteField compact title={destino.contexto?.solicitante.companyName} />
       </div>
       {mostrarGrupo ? (
         <div className="col-md-4">
@@ -96,22 +90,7 @@ export function DestinoForm({ config, destino, mostrarGrupo, disabled = false }:
         </select>
       </div>
       <div className="col-md-4">
-        <label htmlFor="ic-moneda" className="form-label fw-semibold required mb-1">
-          Moneda
-        </label>
-        <select
-          id="ic-moneda"
-          className="form-select form-select-solid form-select-sm"
-          value={d.currency}
-          disabled={disabled}
-          onChange={(e) => destino.setDestino({ currency: e.target.value })}
-        >
-          {config.currencies.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+        <MonedaField destino={destino} disabled={disabled} compact />
       </div>
     </div>
   );

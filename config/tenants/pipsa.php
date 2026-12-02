@@ -15,8 +15,8 @@ return [
     'branding' => [
         'title' => 'Procesadora Indrustrial de Plasticos',
         'hero_class' => 'pipsa',
-        'logo_asset' => 'Pipsa.jpg',
-        'menu_logo_asset' => 'media/logos/images.svg',
+        'logo_asset' => 'media/logos/companies/pipsa/login.jpg',
+        'menu_logo_asset' => 'media/logos/companies/pipsa/menu.svg',
     ],
     'login' => [
         'domain' => 'promasa.hn',

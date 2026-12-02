@@ -15,7 +15,6 @@ use App\Intercompany\SolicitudMapper;
 use App\Intercompany\SolicitudPermission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 final class IntercompanyCatalogController extends Controller
 {
@@ -68,17 +67,18 @@ final class IntercompanyCatalogController extends Controller
         return response()->json(['data' => $companies->inventoryUnits($session)]);
     }
 
-    public function productos(Request $request, IntercompanySession $session, ProductCatalog $catalog, SolicitudConfig $config): JsonResponse
+    public function productos(Request $request, IntercompanySession $session, ProductCatalog $catalog): JsonResponse
     {
+        $request->merge(['moneda' => strtoupper(trim((string) $request->input('moneda')))]);
         $filters = $request->validate([
             'proveedor' => ['nullable', 'integer', 'min:1'],
-            'moneda' => ['required', Rule::in($config->currencies())],
+            'moneda' => ['required', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
         ]);
         $supplier = isset($filters['proveedor']) ? (int) $filters['proveedor'] : null;
         if ($supplier !== null && ! $session->can(SolicitudPermission::ELEGIR_PROVEEDOR)) {
             throw new SolicitudException('No tiene permiso para elegir la compañía proveedora del catálogo', 403);
         }
-        $result = $catalog->forManual($session, $supplier, $filters['moneda']);
+        $result = $catalog->forManual($session, $supplier, SolicitudMapper::currency($filters['moneda']));
 
         return response()->json(['data' => $result['productos'], 'avisoPrecios' => $result['avisoPrecios']]);
     }
@@ -103,6 +103,8 @@ final class IntercompanyCatalogController extends Controller
 
     public function lotes(string $producto, IntercompanySession $session, ListLotesAction $action): JsonResponse
     {
-        return response()->json(['data' => $action->execute($session, $producto)]);
+        $result = $action->execute($session, $producto);
+
+        return response()->json(['data' => $result['lotes'], 'meta' => $result['meta']]);
     }
 }

@@ -14,6 +14,9 @@ use App\Intercompany\SolicitudMapper;
  */
 final class ListPedidosAction
 {
+    /** Sales Order SAP. Fijo en SalesOrders/Created; no es variable de sesión. */
+    private const DOC_TYPE_CD = '114';
+
     public function __construct(
         private readonly IntercompanyClient $client,
         private readonly SolicitudConfig $config,
@@ -28,13 +31,13 @@ final class ListPedidosAction
         $errors = [];
         $anyOk = false;
 
-        foreach ($this->config->salesOrgIds() as $salesOrgId) {
+        foreach ($this->config->salesOrgLabels() as $salesOrgId) {
             $response = $this->client->salesOrders([
                 'companyId' => $session->companyCode,
                 'salesOrgId' => $salesOrgId,
                 'dateFrom' => $desde,
                 'dateTo' => $hasta,
-                'docTypeCd' => $this->config->salesOrderDocType(),
+                'docTypeCd' => self::DOC_TYPE_CD,
             ]);
             if (! $response->ok()) {
                 $errors[] = $salesOrgId.': '.$response->message();

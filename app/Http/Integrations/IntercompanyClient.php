@@ -18,6 +18,8 @@ final class IntercompanyClient
 {
     private const TIMEOUT_SECONDS = 300;
 
+    private const CONNECT_TIMEOUT_SECONDS = 30;
+
     public function __construct(
         private readonly Tenant $tenant,
     ) {}
@@ -158,7 +160,7 @@ final class IntercompanyClient
             fn (string $productId) => $pool->as($productId)
                 ->acceptJson()
                 ->timeout(self::TIMEOUT_SECONDS)
-                ->connectTimeout(10)
+                ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
                 ->get($url, array_filter([...$partyQuery, 'productId' => $productId])),
             $productIds,
         ));
@@ -183,17 +185,38 @@ final class IntercompanyClient
      */
     public function productLots(string $productId, string $sede, string $area, string $companyNumber): array
     {
-        $path = 'MerchandiseMovements/Products/'.rawurlencode($productId).'/'.rawurlencode($sede).'/'.rawurlencode($area);
+        return $this->get($this->productLotsPath($productId, $sede, $area), ['companyCode' => $companyNumber])
+            ->orFail('Error al obtener lotes')
+            ->rows();
+    }
 
-        return $this->get($path, ['companyCode' => $companyNumber])->orFail('Error al obtener lotes')->rows();
+    public function productLotsUrl(string $productId, string $sede, string $area, string $companyNumber): string
+    {
+        return $this->url($this->productLotsPath($productId, $sede, $area)).'?companyCode='.rawurlencode($companyNumber);
+    }
+
+    private function productLotsPath(string $productId, string $sede, string $area): string
+    {
+        return 'MerchandiseMovements/Products/'.rawurlencode($productId).'/'.rawurlencode($sede).'/'.rawurlencode($area);
     }
 
     /**
+     * Pedidos de cliente: 8023 GET /api/SalesOrders/Created (token de sesión).
+     *
      * @param  array<string, string>  $query
      */
     public function salesOrders(array $query): IntercompanyResponse
     {
-        return $this->get('SalesOrders/Created', array_filter($query));
+        try {
+            $response = $this->http()->get(
+                rtrim($this->tenant->api('api'), '/').'/SalesOrders/Created',
+                array_filter($query),
+            );
+        } catch (ConnectionException $e) {
+            throw SolicitudException::upstream('No fue posible contactar la API de pedidos', $e);
+        }
+
+        return IntercompanyResponse::from($response);
     }
 
     /**
@@ -220,7 +243,7 @@ final class IntercompanyClient
 
     private function http(): PendingRequest
     {
-        return Http::acceptJson()->asJson()->timeout(self::TIMEOUT_SECONDS)->connectTimeout(10);
+        return Http::acceptJson()->asJson()->timeout(self::TIMEOUT_SECONDS)->connectTimeout(self::CONNECT_TIMEOUT_SECONDS);
     }
 
     private function url(string $path): string

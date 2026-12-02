@@ -24,7 +24,7 @@ class DocumentosControllerTest extends TestCase
                     [
                         'label' => 'Aprobador',
                         'items' => [
-                            ['label' => 'Documentos'],
+                            ['label' => 'Documentos', 'routerLink' => '/documentos'],
                         ],
                     ],
                 ],
@@ -102,7 +102,7 @@ class DocumentosControllerTest extends TestCase
         Http::assertSent(function ($request) {
             return str_contains($request->url(), '8002/document/get_by_date_multi')
                 && $request['countries'] === 'HN'
-                && $request['company'] === 'Pipsa'
+                && $request['company'] === 'PI'
                 && $request['approver_user'] === 'jperez'
                 && $request['all_countries'] === 'false';
         });

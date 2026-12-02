@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 class MenuSpaMapperTest extends TestCase
 {
-    public function test_maps_roles_label_to_spa_router_link(): void
+    public function test_keeps_nested_router_link_sent_by_auth(): void
     {
         $menu = [
             [
@@ -17,7 +17,7 @@ class MenuSpaMapperTest extends TestCase
                     [
                         'label' => 'Configuraciones',
                         'items' => [
-                            ['label' => 'Listado de Roles'],
+                            ['label' => 'Listado de Roles', 'routerLink' => '/roles'],
                         ],
                     ],
                 ],
@@ -43,7 +43,7 @@ class MenuSpaMapperTest extends TestCase
         $this->assertArrayNotHasKey('routerLink', $mapped[0]);
     }
 
-    public function test_documentos_gets_spa_router_link_when_feature_on(): void
+    public function test_label_without_router_link_does_not_open_a_view(): void
     {
         $menu = MenuSpaMapper::map([
             [
@@ -55,7 +55,7 @@ class MenuSpaMapperTest extends TestCase
             ],
         ], Tenant::fromId('pipsa'));
 
-        $this->assertSame('/documentos', $menu[0]['items'][0]['routerLink']);
+        $this->assertArrayNotHasKey('routerLink', $menu[0]['items'][0]);
         $this->assertArrayNotHasKey('routerLink', $menu[0]['items'][1]);
     }
 
@@ -67,18 +67,18 @@ class MenuSpaMapperTest extends TestCase
         ], Tenant::fromId('pipsa'));
 
         $this->assertSame('/usuarios', $menu[0]['routerLink']);
-        $this->assertSame('/documentos', $menu[1]['routerLink']);
+        $this->assertArrayNotHasKey('routerLink', $menu[1]);
     }
 
     public function test_solicitud_intercompany_follows_tenant_feature(): void
     {
-        $menu = [['label' => 'Solicitud Intercompany']];
+        $menu = [['label' => 'Solicitud Intercompany', 'routerLink' => '/intercompany']];
 
         $this->assertSame('/intercompany', MenuSpaMapper::map($menu, Tenant::fromId('pipsa'))[0]['routerLink']);
         $this->assertArrayNotHasKey('routerLink', MenuSpaMapper::map($menu, Tenant::fromId('nauffar'))[0]);
     }
 
-    public function test_maps_usuarios_label_to_spa_router_link(): void
+    public function test_php_path_does_not_open_a_view(): void
     {
         $menu = [
             [
@@ -89,62 +89,6 @@ class MenuSpaMapperTest extends TestCase
 
         $mapped = MenuSpaMapper::map($menu, Tenant::fromId('pipsa'));
 
-        $this->assertSame('/usuarios', $mapped[0]['routerLink']);
-    }
-
-    public function test_maps_homologacion_intercompany_label(): void
-    {
-        $menu = [
-            [
-                'label' => 'Homologacion Intercompany',
-                'path' => 'apps/import_export/intercompany_homologation/index.php',
-            ],
-        ];
-
-        $mapped = MenuSpaMapper::map($menu, Tenant::fromId('pipsa'));
-
-        $this->assertSame('/homologacion-intercompany', $mapped[0]['routerLink']);
-    }
-
-    public function test_maps_contribucion_producto_label(): void
-    {
-        $menu = [
-            [
-                'label' => 'Contribucion por Producto',
-                'path' => 'apps/import_export/contribution_product/index.php',
-            ],
-        ];
-
-        $mapped = MenuSpaMapper::map($menu, Tenant::fromId('pipsa'));
-
-        $this->assertSame('/contribucion-producto', $mapped[0]['routerLink']);
-    }
-
-    public function test_maps_contribucion_categorias_label(): void
-    {
-        $menu = [
-            [
-                'label' => 'Contribucion por Categorias',
-                'path' => 'apps/import_export/contribution_category/index.php',
-            ],
-        ];
-
-        $mapped = MenuSpaMapper::map($menu, Tenant::fromId('pipsa'));
-
-        $this->assertSame('/contribucion-categorias', $mapped[0]['routerLink']);
-    }
-
-    public function test_maps_homologacion_afiliadas_label(): void
-    {
-        $menu = [
-            [
-                'label' => 'Homologacion de Afiliadas',
-                'path' => 'apps/import_export/affiliate_homologation/index.php',
-            ],
-        ];
-
-        $mapped = MenuSpaMapper::map($menu, Tenant::fromId('pipsa'));
-
-        $this->assertSame('/homologacion-afiliadas', $mapped[0]['routerLink']);
+        $this->assertArrayNotHasKey('routerLink', $mapped[0]);
     }
 }

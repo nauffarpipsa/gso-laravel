@@ -17,8 +17,15 @@ final class CreatePedidoCompraRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'currency' => ['required', 'in:HNL,USD'],
+            'currency' => ['required', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
             'freightUsd' => ['required_if:currency,USD', 'nullable', 'numeric', 'min:0'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->currency)) {
+            $this->merge(['currency' => strtoupper(trim($this->currency))]);
+        }
     }
 }

@@ -77,6 +77,8 @@ final class PipsaAuthAdapter implements AuthResponseAdapter
                 'companyCode' => $context->companyCode,
                 'companyNumber' => $context->companyNumber,
                 'applicationId' => $context->applicationId,
+                'currency' => $context->currency,
+                'countryName' => $context->countryName,
             ],
             permissionById: $indexes['byId'],
             permissionButtonsByFatherId: $indexes['buttonsByFather'],

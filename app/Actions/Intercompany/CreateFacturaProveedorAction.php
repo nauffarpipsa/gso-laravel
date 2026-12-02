@@ -6,6 +6,7 @@ use App\Http\Integrations\IntercompanyResponse;
 use App\Http\Integrations\IntercompanySapClient;
 use App\Intercompany\IntercompanySession;
 use App\Intercompany\SapDocument;
+use App\Intercompany\SolicitudConfig;
 use App\Intercompany\Solicitudes;
 use App\Intercompany\SolicitudException;
 use App\Intercompany\SolicitudMapper;
@@ -13,7 +14,8 @@ use App\Intercompany\SolicitudMapper;
 /**
  * Paso 4 SAP: factura de proveedor (Invoice/CreateSupplierInvoice).
  * Líneas e importes salen del pedido de compra en SAP (flete ya prorrateado);
- * grossAmount = totalInvoce de la entrega saliente (HNL; en USD se divide por exchangeRate).
+ * grossAmount = totalInvoce de la entrega saliente (misma moneda; en el par
+ * 3100000–3000000, factura USD sobre solicitud HNL se divide por exchangeRate).
  * Sin moneda explícita se usa la del pedido de compra.
  */
 final class CreateFacturaProveedorAction
@@ -21,10 +23,10 @@ final class CreateFacturaProveedorAction
     public function __construct(
         private readonly IntercompanySapClient $sap,
         private readonly Solicitudes $solicitudes,
+        private readonly SolicitudConfig $config,
     ) {}
 
     /**
-     * @param  'HNL'|'USD'|null  $currency
      * @return array{header: array<string, mixed>, message: string}
      */
     public function execute(IntercompanySession $session, int $id, string $date, ?string $currency): array
@@ -36,12 +38,13 @@ final class CreateFacturaProveedorAction
 
         $order = $this->purchaseOrder($ocId);
         $orderCurrency = self::orderCurrency($order);
+        $currency = $currency === null ? null : SolicitudMapper::currency($currency);
         if ($currency !== null && $orderCurrency !== '' && $currency !== $orderCurrency) {
             throw new SolicitudException("La moneda de la factura de proveedor ({$currency}) no coincide con la del pedido de compra ({$orderCurrency}). Use la misma moneda del pedido.");
         }
         $invoiceCurrency = $orderCurrency ?: ($currency ?? SapDocument::currency($header));
 
-        $response = $this->sap->supplierInvoice(self::payload($header, $order, $ocId, $date.'T00:00:00', $invoiceCurrency, $session->userName));
+        $response = $this->sap->supplierInvoice($this->payload($header, $order, $ocId, $date.'T00:00:00', $invoiceCurrency, $session->userName));
         if (! $response->ok()) {
             throw SolicitudException::upstream('Error en SAP (Invoice/CreateSupplierInvoice): '.$response->message());
         }
@@ -163,7 +166,7 @@ final class CreateFacturaProveedorAction
      * @param  array<string, mixed>  $order
      * @return array<string, mixed>
      */
-    private static function payload(array $header, array $order, string $ocId, string $date, string $currency, string $userName): array
+    private function payload(array $header, array $order, string $ocId, string $date, string $currency, string $userName): array
     {
         $fiscal = [];
         foreach (['invoiceFiscalId', 'invoiceId', 'cai'] as $key) {
@@ -184,7 +187,7 @@ final class CreateFacturaProveedorAction
             'date' => $date,
             'receiptDate' => $date,
             'transactionDate' => $date,
-            'grossAmount' => self::grossAmount($header, $currency),
+            'grossAmount' => $this->grossAmount($header, $currency),
             'currencyCode' => $currency,
             'customerInvoiceId' => $fiscal['invoiceFiscalId'],
             'buyerPartyId' => $buyer,
@@ -199,13 +202,17 @@ final class CreateFacturaProveedorAction
     /**
      * @param  array<string, mixed>  $header
      */
-    private static function grossAmount(array $header, string $currency): float
+    private function grossAmount(array $header, string $currency): float
     {
         $gross = round(SolicitudMapper::number($header['totalInvoce'] ?? 0), 2);
         if ($gross <= 0) {
             throw new SolicitudException('La solicitud no tiene totalInvoce válido; complete la entrega saliente de la factura de venta');
         }
-        if ($currency !== 'USD' || SapDocument::currency($header) === 'USD') {
+        $cross = $this->config->isCrossCompanyPoPair(
+            SolicitudMapper::text($header['customerCompanyId'] ?? ''),
+            SolicitudMapper::text($header['supplierCompanyId'] ?? ''),
+        );
+        if (! $cross || $currency !== 'USD' || SapDocument::currency($header) === 'USD') {
             return $gross;
         }
         $rate = SolicitudMapper::number($header['exchangeRate'] ?? 0);

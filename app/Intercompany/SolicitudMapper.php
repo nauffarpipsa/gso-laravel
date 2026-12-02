@@ -21,6 +21,14 @@ final class SolicitudMapper
         return is_scalar($value) ? trim((string) $value) : '';
     }
 
+    /** SAP "Not Assigned" / vacío / null → "" (nunca null) para RequestHeader y DirectSales. */
+    public static function lotId(mixed $value): string
+    {
+        $text = self::text($value);
+
+        return strcasecmp($text, 'Not Assigned') === 0 ? '' : $text;
+    }
+
     public static function nullable(mixed $value): ?string
     {
         $text = self::text($value);
@@ -165,7 +173,37 @@ final class SolicitudMapper
             'companyGroup' => self::text($item['companyGroup'] ?? ''),
             'companyProductId' => self::text($item['companyProductId'] ?? ''),
             'purchaseOrderPossible' => self::flag($item['purchaseOrderPossible'] ?? false),
+            'listCurrencies' => self::currencies($item['listCurrencies'] ?? []),
         ];
+    }
+
+    /**
+     * @return list<array{currencyCode: string, currencyName: string, symbol: string, isDefault: bool}>
+     */
+    public static function currencies(mixed $rows): array
+    {
+        if (! is_array($rows)) {
+            return [];
+        }
+
+        $currencies = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $code = self::currency($row['currencyCode'] ?? '');
+            if ($code === '') {
+                continue;
+            }
+            $currencies[] = [
+                'currencyCode' => $code,
+                'currencyName' => self::text($row['currencyName'] ?? ''),
+                'symbol' => self::text($row['symbol'] ?? ''),
+                'isDefault' => self::flag($row['isDefault'] ?? false),
+            ];
+        }
+
+        return $currencies;
     }
 
     /**
