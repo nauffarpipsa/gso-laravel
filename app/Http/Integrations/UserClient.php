@@ -78,9 +78,9 @@ final class UserClient
         return $this->send('POST', '/UsersByCompany/Create', null, $payload);
     }
 
-    public function deleteUserCompanies(int $userId): mixed
+    public function deleteUserCompany(int $userCompanyId): mixed
     {
-        return $this->send('DELETE', '/UsersByCompany/Delete/'.$userId, null, null);
+        return $this->send('DELETE', '/UsersByCompany/Delete/'.$userCompanyId, null, null);
     }
 
     /**
@@ -125,7 +125,6 @@ final class UserClient
 
     /**
      * @param  array<string, mixed>|null  $query
-     * @param  mixed  $body
      */
     private function send(string $method, string $path, ?array $query, mixed $body): mixed
     {
@@ -140,7 +139,7 @@ final class UserClient
             ])
                 ->timeout(60)
                 ->connectTimeout(15)
-                ->retry(3, 300, static fn ($exception): bool => $exception instanceof ConnectionException);
+                ->retry(3, 300, static fn ($exception): bool => $exception instanceof ConnectionException, throw: false);
 
             $verb = strtoupper($method);
             $response = match ($verb) {

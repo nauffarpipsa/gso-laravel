@@ -112,8 +112,8 @@ class UsuariosApiTest extends TestCase
                     'dataResult' => $this->sampleUser(55),
                 ], 201);
             }
-            if ($request->method() === 'DELETE' && str_contains($request->url(), '/UsersByCompany/Delete/')) {
-                return Http::response(['statusResult' => true, 'dataResult' => null], 200);
+            if ($request->method() === 'GET' && str_contains($request->url(), '/UsersByCompany/Get') && ! str_contains($request->url(), '/UsersByCompany/Get/')) {
+                return Http::response(['statusResult' => true, 'dataResult' => []], 200);
             }
             if ($request->method() === 'POST' && str_contains($request->url(), '/UsersByCompany/Create')) {
                 return Http::response(['statusResult' => true, 'dataResult' => ['id' => 1]], 201);
@@ -184,5 +184,60 @@ class UsuariosApiTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('data.status', false);
+    }
+
+    public function test_update_replaces_branch_links_by_user_company_id(): void
+    {
+        $this->login();
+
+        $deleted = [];
+
+        Http::fake(function ($request) use (&$deleted) {
+            $url = $request->url();
+
+            if ($request->method() === 'PUT' && str_contains($url, '/User/Update')) {
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => $this->sampleUser(10),
+                ], 200);
+            }
+
+            if ($request->method() === 'GET' && str_contains($url, '/UsersByCompany/Get') && ! str_contains($url, '/UsersByCompany/Get/')) {
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => [
+                        ['userCompanyId' => 77, 'userId' => 10, 'companyId' => 100, 'status' => true],
+                        ['userCompanyId' => 88, 'userId' => 99, 'companyId' => 300, 'status' => true],
+                    ],
+                ], 200);
+            }
+
+            if ($request->method() === 'DELETE' && str_contains($url, '/UsersByCompany/Delete/')) {
+                $deleted[] = $url;
+
+                return Http::response(['statusResult' => true, 'dataResult' => null], 200);
+            }
+
+            if ($request->method() === 'POST' && str_contains($url, '/UsersByCompany/Create')) {
+                return Http::response(['statusResult' => true, 'dataResult' => ['userCompanyId' => 90]], 201);
+            }
+
+            return Http::response(['statusResult' => false, 'messageResult' => 'unexpected '.$url], 500);
+        });
+
+        $this->putJson('/api/usuarios/10', [
+            'roleId' => 2,
+            'firstName' => 'Juan',
+            'lastName' => 'Perez',
+            'phone' => '999',
+            'email' => 'juan@example.com',
+            'buyerCode' => 'B1',
+            'supplierCode' => 'S1',
+            'status' => true,
+            'idApplication' => 1,
+            'companyIds' => [200],
+        ])->assertOk();
+
+        $this->assertSame(['http://192.168.10.81:8023/api/PI/UsersByCompany/Delete/77'], $deleted);
     }
 }

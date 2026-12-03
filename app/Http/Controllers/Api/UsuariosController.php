@@ -177,11 +177,22 @@ final class UsuariosController extends Controller
      */
     private function syncSucursales(int $userId, array $companyIds, int $actorId): void
     {
-        try {
-            $this->users->deleteUserCompanies($userId);
-        } catch (RuntimeException $e) {
-            if ($e->getCode() !== 404) {
-                throw $e;
+        foreach ($this->users->listUserCompanies() as $row) {
+            if ((int) ($row['userId'] ?? 0) !== $userId) {
+                continue;
+            }
+
+            $linkId = (int) ($row['userCompanyId'] ?? 0);
+            if ($linkId <= 0) {
+                continue;
+            }
+
+            try {
+                $this->users->deleteUserCompany($linkId);
+            } catch (RuntimeException $e) {
+                if ($e->getCode() !== 404) {
+                    throw $e;
+                }
             }
         }
 
