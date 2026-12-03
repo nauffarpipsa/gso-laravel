@@ -6,7 +6,7 @@ No es el GSO legado (`CorporativoPipsa/GSO` ni `www/laravel/GSO`). App canónica
 
 ## Requisitos
 
-- PHP 8.4.27+ (WAMP local: `8.4.27.1`; soporte de seguridad de la rama 8.4 hasta dic 2028)
+- PHP 8.5.13+ (WAMP local: `8.5.13`)
 - Composer
 - Node.js 20+ (npm)
 - WAMP u otro PHP local con DocumentRoot en `public/`
