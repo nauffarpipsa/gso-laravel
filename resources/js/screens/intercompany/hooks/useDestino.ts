@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isRequestCanceled } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/apiError';
-import { currencyAllowed, defaultCurrencyOf } from '../lib/currencies';
+import { catalogCurrencies, resolveCurrency } from '../lib/currencies';
 import { intercompanyApi } from '../lib/intercompanyApi';
 import type { Compania, Contexto, IntercompanyConfig, Sede, UnidadVenta } from '../lib/types';
 
@@ -87,27 +87,27 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
   }, [grupo, todas, retryKey]);
 
   useEffect(() => {
-    const sessionDefault = defaultCurrencyOf(contexto?.solicitante);
+    const fallback = config?.defaultCurrency ?? '';
     setDestino((d) => {
-      if (d.currency !== '' || d.proveedor !== null || sessionDefault === '') {
+      if (d.proveedor !== null) {
         return d;
       }
-      return { ...d, currency: sessionDefault };
+      const next = resolveCurrency(contexto?.solicitante, d.currency, fallback);
+      return next === d.currency ? d : { ...d, currency: next };
     });
-  }, [contexto]);
+  }, [config, contexto]);
 
   useEffect(() => {
     const company = companias?.find((c) => c.companyId === destino.proveedor);
+    const fallback = config?.defaultCurrency ?? '';
     setDestino((d) => {
       if (d.proveedor === null || company === undefined) {
         return d;
       }
-      if (currencyAllowed(company, d.currency)) {
-        return d;
-      }
-      return { ...d, currency: defaultCurrencyOf(company) };
+      const next = resolveCurrency(company, d.currency, fallback);
+      return next === d.currency ? d : { ...d, currency: next };
     });
-  }, [destino.proveedor, companias]);
+  }, [companias, config, destino.proveedor]);
 
   useEffect(() => {
     setUnidadVenta(null);
@@ -128,6 +128,8 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
   }, [destino.proveedor, retryKey]);
 
   const requiereAlmacen = almacenObligatorio || contexto?.requiereAlmacen === true;
+  const company = companias?.find((c) => c.companyId === destino.proveedor);
+  const monedas = catalogCurrencies(company ?? contexto?.solicitante, config?.currencies ?? [], config?.defaultCurrency ?? '');
   const blocker =
     destino.proveedor === null
       ? 'Seleccione la compañía proveedora.'
@@ -150,6 +152,7 @@ export function useDestino(config: IntercompanyConfig | null, { todas, almacenOb
     },
     unidadVenta,
     requiereAlmacen,
+    monedas,
     destino,
     setDestino: (patch: Partial<Destino>) => setDestino((d) => ({ ...d, ...patch })),
     error,

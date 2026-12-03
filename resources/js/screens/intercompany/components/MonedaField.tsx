@@ -1,4 +1,3 @@
-import { currenciesOf } from '../lib/currencies';
 import type { DestinoState } from '../hooks/useDestino';
 
 type MonedaFieldProps = {
@@ -10,8 +9,7 @@ type MonedaFieldProps = {
 
 export function MonedaField({ destino, disabled = false, compact = false, id = 'ic-moneda' }: MonedaFieldProps) {
   const d = destino.destino;
-  const company = destino.companias?.find((c) => c.companyId === d.proveedor);
-  const monedas = currenciesOf(company);
+  const monedas = destino.monedas;
   const emptyLabel = d.proveedor === null ? 'Seleccione proveedora…' : 'Sin monedas configuradas';
 
   return (
