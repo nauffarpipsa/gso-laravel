@@ -599,6 +599,7 @@ class IntercompanySolicitudTest extends TestCase
 
             return $request['salesUnitPartyInternalId'] === 'SU-1'
                 && $request['buyerPartyInternalId'] === 'C-GT'
+                && $request['employeeResponsiblePartyInternalId'] === '2324'
                 && preg_match('/^\d{6}-\d{2}-10$/', (string) $request['baseBusinessTransactionDocumentId']) === 1
                 && count($items) === 3
                 && $items[0]['identifiedStockId'] === 'L1'
@@ -653,7 +654,9 @@ class IntercompanySolicitudTest extends TestCase
 
         $this->postJson('/api/intercompany/solicitudes/10/factura', ['freight' => 0])
             ->assertStatus(502)
-            ->assertJsonPath('isInconsistent', true);
+            ->assertJsonPath('isInconsistent', true)
+            ->assertJsonPath('refresh', true)
+            ->assertJsonPath('ovId', '8812');
 
         Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
             && ($request['isInconsistent'] ?? null) === true
@@ -683,6 +686,7 @@ class IntercompanySolicitudTest extends TestCase
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'intercompany/PurchaseOrders')
             && $request['currencyCode'] === 'USD'
+            && $request['employeeResponsiblePartyId'] === '1236'
             && $request['buyerPartyId'] === self::CROSS_CUSTOMER
             && $request['items'][0]['productId'] === 'B-1'
             && $request['items'][0]['netAmount'] == 2

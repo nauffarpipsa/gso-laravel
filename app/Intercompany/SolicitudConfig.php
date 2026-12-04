@@ -101,6 +101,16 @@ final class SolicitudConfig
         );
     }
 
+    public function directSalesEmployeeId(): string
+    {
+        return self::required('direct_sales_employee_id', 'SOLICITUD_DIRECT_SALES_EMPLOYEE_ID');
+    }
+
+    public function purchaseOrderEmployeeId(): string
+    {
+        return self::required('purchase_order_employee_id', 'SOLICITUD_PURCHASE_ORDER_EMPLOYEE_ID');
+    }
+
     /**
      * @return list<string>
      */
@@ -188,6 +198,16 @@ final class SolicitudConfig
     /**
      * @return list<string>
      */
+    private static function required(string $key, string $envName): string
+    {
+        $value = trim((string) config('solicitud.'.$key));
+        if ($value === '') {
+            throw new SolicitudException("Configure {$envName} en .env", 500);
+        }
+
+        return $value;
+    }
+
     private static function csv(string $raw): array
     {
         $parts = array_map('trim', explode(',', $raw));

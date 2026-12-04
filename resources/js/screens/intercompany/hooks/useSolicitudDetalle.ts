@@ -10,11 +10,13 @@ export function useSolicitudDetalle(id: number | null) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, silent = false) => {
       if (id === null) {
         return;
       }
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       setError(null);
       try {
         setDetalle(await intercompanyApi.detalle(id, signal));
@@ -39,5 +41,5 @@ export function useSolicitudDetalle(id: number | null) {
     return () => ac.abort();
   }, [load]);
 
-  return { detalle, loading, error, reload: load };
+  return { detalle, loading, error, reload: () => load(undefined, true) };
 }

@@ -27,8 +27,6 @@ final class CreateFacturaAction
 
     private const TERMINO_DE_PAGO = '106';
 
-    private const EMPLOYEE_RESPONSIBLE = '2324';
-
     public function __construct(
         private readonly IntercompanySapClient $sap,
         private readonly Solicitudes $solicitudes,
@@ -67,7 +65,7 @@ final class CreateFacturaAction
         $ovId = SapDocument::documentId($response, ['baseBusinessTransactionDocumentId', 'ovId']) ?? $sentOvId;
         if ($ovId === '') {
             if (SapDocument::isInconsistentResponse($response)) {
-                $this->solicitudes->tryUpdate($id, self::inconsistentPayload($response));
+                $this->failDirectSale($id, $response);
             }
             throw SolicitudException::upstream('SAP no devolvió baseBusinessTransactionDocumentId para registrar el ovId');
         }
@@ -121,7 +119,11 @@ final class CreateFacturaAction
             $message .= " Se detectó venta directa creada pero inconsistente (ovId {$payload['ovId']}). No reintente; revise en SAP.";
         }
 
-        throw new SolicitudException($message, 502, ['isInconsistent' => true]);
+        throw new SolicitudException($message, 502, [
+            'isInconsistent' => true,
+            'refresh' => true,
+            ...array_filter(['ovId' => $payload['ovId'] ?? null]),
+        ]);
     }
 
     /**
@@ -224,7 +226,7 @@ final class CreateFacturaAction
             'terminoDePago' => self::TERMINO_DE_PAGO,
             'buyerPartyInternalId' => $customerId,
             'salesUnitPartyInternalId' => $saleSapcode,
-            'employeeResponsiblePartyInternalId' => self::EMPLOYEE_RESPONSIBLE,
+            'employeeResponsiblePartyInternalId' => $this->config->directSalesEmployeeId(),
             'payerPartyInternalId' => $customerId,
             'shipFromLocationInternalId' => $invSapcode,
             'currencyCode' => $currency,

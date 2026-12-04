@@ -20,8 +20,10 @@ return [
 
     'direct_sales_tax_code' => env('SOLICITUD_DIRECT_SALES_TAX_CODE', '500'),
     'direct_sales_tax_overrides' => env('SOLICITUD_DIRECT_SALES_TAX_OVERRIDES', ''),
+    'direct_sales_employee_id' => env('SOLICITUD_DIRECT_SALES_EMPLOYEE_ID', '2324'),
     'purchase_order_tax_code' => env('SOLICITUD_PURCHASE_ORDER_TAX_CODE', '1'),
     'purchase_order_tax_overrides' => env('SOLICITUD_PURCHASE_ORDER_TAX_OVERRIDES', ''),
+    'purchase_order_employee_id' => env('SOLICITUD_PURCHASE_ORDER_EMPLOYEE_ID', '1236'),
 
     'skip_freight_head_sapcodes' => env('SOLICITUD_SKIP_FREIGHT_HEAD_SAPCODES', ''),
     'flete_stock_id' => env('SOLICITUD_FLETE_STOCK_ID', '999996'),

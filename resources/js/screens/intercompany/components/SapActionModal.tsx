@@ -10,6 +10,7 @@ type SapActionModalProps = {
   kind: SapKind;
   solicitud: Solicitud;
   config: IntercompanyConfig;
+  busy?: boolean;
   onConfirm: (run: () => Promise<SapResult>) => void;
   onClose: () => void;
 };
@@ -22,7 +23,7 @@ const TITLE: Record<SapKind, string> = {
   facturaProveedor: 'Crear factura de proveedor',
 };
 
-export function SapActionModal({ kind, solicitud, config, onConfirm, onClose }: SapActionModalProps) {
+export function SapActionModal({ kind, solicitud, config, busy = false, onConfirm, onClose }: SapActionModalProps) {
   const sinFlete = solicitud.headSapcode !== null && config.skipFreightHeadSapcodes.includes(solicitud.headSapcode);
   const crossPo = isCrossCompanyPoPair(
     solicitud.customerCompanyId,
@@ -58,13 +59,13 @@ export function SapActionModal({ kind, solicitud, config, onConfirm, onClose }: 
   return (
     <ScreenModal
       title={`${TITLE[kind]} · Solicitud #${solicitud.id}`}
-      onClose={onClose}
+      onClose={busy ? () => undefined : onClose}
       footer={
         <>
-          <button type="button" className="btn btn-light" onClick={onClose}>
+          <button type="button" className="btn btn-light" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
-          <button type="button" className="btn btn-primary" onClick={confirm} disabled={invalid}>
+          <button type="button" className="btn btn-primary" onClick={confirm} disabled={invalid || busy}>
             Ejecutar en SAP
           </button>
         </>

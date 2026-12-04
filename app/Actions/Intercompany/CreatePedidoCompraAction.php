@@ -23,8 +23,6 @@ use DateTimeZone;
  */
 final class CreatePedidoCompraAction
 {
-    private const EMPLOYEE_RESPONSIBLE = '1236';
-
     private const PRODUCT_RECIPIENT = '125';
 
     public function __construct(
@@ -213,7 +211,7 @@ final class CreatePedidoCompraAction
                     'districtName' => 'Honduras',
                 ],
                 'productRecipientPartyId' => self::PRODUCT_RECIPIENT,
-                'requestorPartyId' => self::EMPLOYEE_RESPONSIBLE,
+                'requestorPartyId' => $this->config->purchaseOrderEmployeeId(),
                 'taxationCharacteristicsCode' => $taxCode,
                 'taxCountryCode' => $country,
             ];
@@ -231,7 +229,7 @@ final class CreatePedidoCompraAction
             'comentarioRequisa' => 'Pedido de compra desde Solicitud Intercompany por '.$userName,
             'buyerPartyId' => $buyer,
             'sellerPartyId' => $seller,
-            'employeeResponsiblePartyId' => self::EMPLOYEE_RESPONSIBLE,
+            'employeeResponsiblePartyId' => $this->config->purchaseOrderEmployeeId(),
             'billToPartyId' => $buyer,
             'responsiblePurchasingUnitPartyId' => $unitBuy,
             'items' => $items,

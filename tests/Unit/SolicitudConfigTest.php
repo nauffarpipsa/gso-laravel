@@ -28,6 +28,28 @@ class SolicitudConfigTest extends TestCase
         (new SolicitudConfig)->salesOrgIds();
     }
 
+    public function test_employee_ids_come_from_config(): void
+    {
+        config([
+            'solicitud.direct_sales_employee_id' => '2324',
+            'solicitud.purchase_order_employee_id' => '1236',
+        ]);
+
+        $config = new SolicitudConfig;
+
+        $this->assertSame('2324', $config->directSalesEmployeeId());
+        $this->assertSame('1236', $config->purchaseOrderEmployeeId());
+    }
+
+    public function test_direct_sales_employee_id_requires_configuration(): void
+    {
+        config(['solicitud.direct_sales_employee_id' => '']);
+
+        $this->expectException(SolicitudException::class);
+
+        (new SolicitudConfig)->directSalesEmployeeId();
+    }
+
     public function test_cross_company_po_pair_is_only_3100000_and_3000000(): void
     {
         $config = new SolicitudConfig;

@@ -33,5 +33,7 @@ export function apiErrorFlag(error: unknown, key: string): boolean {
   }
   const data = error.response?.data as Record<string, unknown> | undefined;
 
-  return data?.[key] === true;
+  const value = data?.[key];
+
+  return value === true || value === 1 || value === 'true';
 }

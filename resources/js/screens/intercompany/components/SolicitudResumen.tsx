@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatDateTime, formatMoney, formatWeight, procesoOf, totalWeightKg } from '../lib/solicitudStatus';
 import type { Linea, Solicitud } from '../lib/types';
+import { CopyIdButton } from './CopyIdButton';
 
 type SolicitudResumenProps = {
   solicitud: Solicitud;
@@ -13,6 +14,22 @@ function Dato({ label, children }: { label: string; children: ReactNode }) {
       <div className="text-muted fs-7 fw-semibold">{label}</div>
       <div className="fw-bold fs-6 text-gray-800">{children}</div>
     </div>
+  );
+}
+
+function DatoId({ label, value }: { label: string; value: string }) {
+  const id = value.trim();
+  if (id === '' || id === '0') {
+    return null;
+  }
+
+  return (
+    <Dato label={label}>
+      <span className="d-inline-flex align-items-center gap-1">
+        <span className="user-select-all">{id}</span>
+        <CopyIdButton id={id} />
+      </span>
+    </Dato>
   );
 }
 
@@ -40,6 +57,11 @@ export function SolicitudResumen({ solicitud: s, lineas }: SolicitudResumenProps
           <Dato label="Almacén destino">{s.destinationWarehouseName || s.headSapcode || '—'}</Dato>
           <Dato label="Artículos">{lineas.length}</Dato>
           <Dato label="Peso total">{formatWeight(peso)}</Dato>
+          <DatoId label="Venta directa" value={s.ovId} />
+          <DatoId label="Pedido de compra" value={s.ocId} />
+          <DatoId label="Entrega entrante" value={s.deliveryInId || s.ndeliveryInId} />
+          <DatoId label="Factura proveedor" value={s.supplierInvoceId} />
+          <DatoId label="Factura fiscal" value={s.invoiceFiscalId} />
         </div>
       </div>
     </div>

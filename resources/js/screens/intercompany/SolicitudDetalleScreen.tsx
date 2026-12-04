@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Navigate } from 'react-router';
 import { KeenIcon } from '../../components/KeenIcon';
 import { PdfViewerModal } from '../../components/PdfViewerModal';
@@ -23,7 +24,7 @@ import { PERM } from './lib/permissions';
 import { hasInvoice, workflowBadge, workflowOf } from './lib/solicitudStatus';
 import type { Linea, SapResult, SolicitudDetalle, UnidadInventario } from './lib/types';
 
-type Notice = { tone: 'success' | 'danger' | 'warning'; text: string };
+type Notice = { tone: 'success' | 'danger' | 'warning'; text: string; allowReassign?: boolean };
 
 const BUSY_TITLE: Record<SapKind | 'confirmar' | 'rechazar' | 'lotes', string> = {
   factura: 'Creando factura en SAP (incluye espera de entrega saliente)',
@@ -47,10 +48,11 @@ function buildDraft(detalle: SolicitudDetalle | null): Map<number, LineaDraft> {
 
 type Props = {
   id: number;
+  autoOpenPdf?: boolean;
   onClose: () => void;
 };
 
-export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
+export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, onClose }: Props) {
   const tenant = useAuthStore((s) => s.tenant);
   const allowed = useScreenAccess('/intercompany') && tenant?.features.solicitud === true;
 
@@ -71,7 +73,13 @@ export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
   const [pregunta, setPregunta] = useState<'confirmar' | 'rechazar' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [showPdf, setShowPdf] = useState(false);
+  const [showPdf, setShowPdf] = useState(autoOpenPdf);
+
+  useEffect(() => {
+    if (autoOpenPdf) {
+      setShowPdf(true);
+    }
+  }, [autoOpenPdf]);
 
   if (detalle !== draftSource) {
     setDraftSource(detalle);
@@ -167,11 +175,15 @@ export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
       const reasignable = apiErrorFlag(err, 'allowReassignLots');
       setNotice({
         tone: reasignable ? 'warning' : 'danger',
-        text: apiErrorMessage(err, 'La operación no se completó') + (reasignable ? ' Reasigne los lotes y vuelva a crear la factura.' : ''),
+        text:
+          apiErrorMessage(err, 'La operación no se completó') +
+          (reasignable ? ' Puede reasignar lotes o volver a crear la factura.' : ''),
+        allowReassign: reasignable,
       });
-      if (reasignable) {
-        setReasignando(true);
+      if (!reasignable) {
+        setSapKind(null);
       }
+      await reload();
     } finally {
       setBusy(null);
     }
@@ -239,11 +251,18 @@ export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
           <ApiErrorAlert message={configError} onRetry={retryConfig} />
           <ApiErrorAlert message={error} onRetry={() => void reload()} />
           {notice !== null ? (
-            <div className={`alert alert-${notice.tone} d-flex align-items-center justify-content-between`}>
+            <div className={`alert alert-${notice.tone} d-flex align-items-center justify-content-between gap-3`}>
               <span>{notice.text}</span>
-              <button type="button" className="btn btn-sm btn-icon" aria-label="Cerrar aviso" onClick={() => setNotice(null)}>
-                <KeenIcon className="ki-duotone ki-cross fs-2" paths={2} />
-              </button>
+              <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                {notice.allowReassign === true && puedeReasignar && !reasignando ? (
+                  <button type="button" className="btn btn-sm btn-warning" onClick={() => setReasignando(true)}>
+                    Reasignar lotes
+                  </button>
+                ) : null}
+                <button type="button" className="btn btn-sm btn-icon" aria-label="Cerrar aviso" onClick={() => setNotice(null)}>
+                  <KeenIcon className="ki-duotone ki-cross fs-2" paths={2} />
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -258,7 +277,7 @@ export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
               <SolicitudResumen solicitud={s} lineas={lineas} />
 
               {workflow === 'CONFIRMED' && config !== null ? (
-                <SapActionBar solicitud={s} busy={busy !== null || reasignando} onRequest={setSapKind} />
+                <SapActionBar solicitud={s} busy={busy !== null} onRequest={setSapKind} />
               ) : null}
 
               <div className="card">
@@ -359,11 +378,11 @@ export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
           kind={sapKind}
           solicitud={s}
           config={config}
+          busy={busy !== null}
           onClose={() => setSapKind(null)}
           onConfirm={(action) => {
             const kind = sapKind;
-            setSapKind(null);
-            void run(BUSY_TITLE[kind], action);
+            void run(BUSY_TITLE[kind], action, () => setSapKind(null));
           }}
         />
       ) : null}
@@ -393,14 +412,17 @@ export function SolicitudDetalleScreen({ id: solicitudId, onClose }: Props) {
         </ScreenModal>
       ) : null}
 
-      {showPdf ? (
-        <PdfViewerModal
-          src={`/intercompany/solicitudes/${solicitudId}/pdf`}
-          fileName={`Solicitud_${solicitudId}.pdf`}
-          title={`Solicitud #${solicitudId}`}
-          onClose={() => setShowPdf(false)}
-        />
-      ) : null}
+      {showPdf
+        ? createPortal(
+            <PdfViewerModal
+              src={`/intercompany/solicitudes/${solicitudId}/pdf`}
+              fileName={`Solicitud_${solicitudId}.pdf`}
+              title={`Solicitud #${solicitudId}`}
+              onClose={() => setShowPdf(false)}
+            />,
+            document.body,
+          )
+        : null}
 
       {busy !== null ? <BusyOverlay title={busy} /> : null}
     </>

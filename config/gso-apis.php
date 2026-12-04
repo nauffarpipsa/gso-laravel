@@ -24,7 +24,7 @@ return [
         'login' => '{base}/Auth',
         'auth' => '{base}',
         'api' => 'http://192.168.10.81:8023/api',
-        'intercompany' => 'http://192.168.10.81:8022/api',
+        'intercompany' => 'http://192.168.10.81:8023/api',
         'combinaciones_sap' => 'http://192.168.10.81:8023/api/Combination/',
         'reservas_inv' => 'http://192.168.10.81:4009',
     ],

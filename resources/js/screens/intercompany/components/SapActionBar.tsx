@@ -9,6 +9,7 @@ import {
   sapHint,
 } from '../lib/solicitudStatus';
 import type { Solicitud } from '../lib/types';
+import { CopyIdButton } from './CopyIdButton';
 
 export type SapKind = 'factura' | 'entregaSaliente' | 'pedidoCompra' | 'entregaEntrante' | 'facturaProveedor';
 
@@ -18,7 +19,19 @@ type SapActionBarProps = {
   onRequest: (kind: SapKind) => void;
 };
 
-type SapButton = { kind: SapKind; label: string; done: boolean; enabled: boolean; visible: boolean };
+type SapButton = {
+  kind: SapKind;
+  label: string;
+  done: boolean;
+  enabled: boolean;
+  visible: boolean;
+  copyId: string;
+};
+
+function sapDocId(value: string): string {
+  const id = value.trim();
+  return id === '' || id === '0' ? '' : id;
+}
 
 function buttons(s: Solicitud, perms: Record<SapKind, boolean>): SapButton[] {
   const factura = hasInvoice(s);
@@ -39,6 +52,7 @@ function buttons(s: Solicitud, perms: Record<SapKind, boolean>): SapButton[] {
       done: factura,
       enabled: !factura && !bloqueado,
       visible: perms.factura,
+      copyId: sapDocId(s.ovId),
     },
     {
       kind: 'entregaSaliente',
@@ -46,6 +60,7 @@ function buttons(s: Solicitud, perms: Record<SapKind, boolean>): SapButton[] {
       done: false,
       enabled: true,
       visible: perms.entregaSaliente && pendingOutbound(s),
+      copyId: sapDocId(s.outboundId) || sapDocId(s.ovId),
     },
     {
       kind: 'pedidoCompra',
@@ -53,6 +68,7 @@ function buttons(s: Solicitud, perms: Record<SapKind, boolean>): SapButton[] {
       done: pedido,
       enabled: factura && !pedido && !bloqueado,
       visible: perms.pedidoCompra && continua,
+      copyId: sapDocId(s.ocId),
     },
     {
       kind: 'entregaEntrante',
@@ -60,6 +76,7 @@ function buttons(s: Solicitud, perms: Record<SapKind, boolean>): SapButton[] {
       done: entrega,
       enabled: pedido && !entrega && !bloqueado,
       visible: perms.entregaEntrante && continua,
+      copyId: sapDocId(s.deliveryInId) || sapDocId(s.ndeliveryInId),
     },
     {
       kind: 'facturaProveedor',
@@ -67,6 +84,7 @@ function buttons(s: Solicitud, perms: Record<SapKind, boolean>): SapButton[] {
       done: facturaProv,
       enabled: entrega && !facturaProv && !bloqueado,
       visible: perms.facturaProveedor && continua,
+      copyId: sapDocId(s.supplierInvoceId),
     },
   ];
 }
@@ -99,15 +117,22 @@ export function SapActionBar({ solicitud, busy, onRequest }: SapActionBarProps) 
         ) : (
           <div className="d-flex flex-wrap gap-3">
             {visible.map((b) => (
-              <button
-                key={b.kind}
-                type="button"
-                className={`btn btn-sm ${b.done ? 'btn-light-success' : b.enabled ? 'btn-primary' : 'btn-light'}`}
-                disabled={busy || b.done || !b.enabled}
-                onClick={() => onRequest(b.kind)}
-              >
-                {b.label}
-              </button>
+              <div key={b.kind} className="btn-group">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${b.done ? 'btn-light-success' : b.enabled ? 'btn-primary' : 'btn-light'}`}
+                  disabled={busy || b.done || !b.enabled}
+                  onClick={() => onRequest(b.kind)}
+                >
+                  {b.label}
+                </button>
+                {b.copyId !== '' ? (
+                  <CopyIdButton
+                    id={b.copyId}
+                    className={`btn btn-sm btn-icon ${b.done ? 'btn-light-success' : 'btn-light'}`}
+                  />
+                ) : null}
+              </div>
             ))}
           </div>
         )}

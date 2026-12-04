@@ -42,6 +42,7 @@ export function IntercompanyScreen() {
   const [shown, setShown] = useState<Panel>(() => (urlId !== null ? 'detalle' : 'list'));
   const [entered, setEntered] = useState(false);
   const [detalleId, setDetalleId] = useState<number | null>(urlId);
+  const [autoOpenPdf, setAutoOpenPdf] = useState(false);
 
   const filters = useMemo(() => {
     if (config === null) {
@@ -65,6 +66,7 @@ export function IntercompanyScreen() {
       setPanel('detalle');
       return;
     }
+    setAutoOpenPdf(false);
     setPanel((current) => (current === 'detalle' ? 'list' : current));
   }, [urlId]);
 
@@ -115,21 +117,23 @@ export function IntercompanyScreen() {
   }
 
   function closeDetalle() {
+    setAutoOpenPdf(false);
     reload();
     const query = params.toString();
     void navigate(query === '' ? '/intercompany' : `/intercompany?${query}`);
   }
 
-  function openDetalle(id: number) {
+  function openDetalle(id: number, options?: { pdf?: boolean }) {
+    setAutoOpenPdf(options?.pdf === true);
+    setDetalleId(id);
     const query = params.toString();
     void navigate(query === '' ? `/intercompany/${id}` : `/intercompany/${id}?${query}`);
   }
 
   function openCreated(id: number) {
-    setDetalleId(id);
     setShown('detalle');
     setPanel('detalle');
-    openDetalle(id);
+    openDetalle(id, { pdf: true });
   }
 
   function onWizardTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
@@ -262,7 +266,7 @@ export function IntercompanyScreen() {
           ) : shown === 'pedido' ? (
             <DesdePedidoScreen onClose={closeWizard} onCreated={openCreated} />
           ) : detalleId !== null ? (
-            <SolicitudDetalleScreen id={detalleId} onClose={closeDetalle} />
+            <SolicitudDetalleScreen id={detalleId} autoOpenPdf={autoOpenPdf} onClose={closeDetalle} />
           ) : null}
         </div>
       ) : null}
