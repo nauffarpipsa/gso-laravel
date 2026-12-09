@@ -1,6 +1,7 @@
 # Portainer stack producción. No sustituye docker-compose.yml (test).
 #
-# Carpeta: /home/administrator/projects/gso/prd
+# Carpeta: /home/administrator/projects/gso/prod
+# Contenedor: gso-laravel-prd
 # Puerto host: 3006
 # GSO_APIS_ENV=prd en el .env del server.
 
@@ -23,5 +24,5 @@ services:
       PHP_OPCACHE_ENABLE: "1"
       AUTORUN_ENABLED: "false"
     volumes:
-      - /home/administrator/projects/gso/prd:/var/www/html
+      - /home/administrator/projects/gso/prod:/var/www/html
       - /home/administrator/projects/apiauthorization/uploads:/var/www/html/Corporativo/uploads

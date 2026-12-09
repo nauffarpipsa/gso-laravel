@@ -31,7 +31,7 @@ Desarrollo del SPA: `composer run dev` (o `php artisan serve` + `npm run dev`). 
 Un contenedor: Nginx + PHP-FPM **8.5.13** (`serversideup/php:8.5.13-fpm-nginx`). El código se monta desde el server.
 
 - Test: carpeta `gso/test`, stack `docker-compose.yml`, puerto **3005**, `GSO_APIS_ENV=test`.
-- Prd: carpeta `gso/prd`, stack `docker-compose.prd.yml`, puerto **3006**, `GSO_APIS_ENV=prd`.
+- Prd: carpeta `gso/prod`, contenedor `gso-laravel-prd`, stack `docker-compose.prd.yml`, puerto **3006**, `GSO_APIS_ENV=prd`.
 
 Completar `.env` **en el server**. Compilar el SPA (`public/build`) y `vendor` dentro del contenedor.
 
