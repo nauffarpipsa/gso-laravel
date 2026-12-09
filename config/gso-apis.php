@@ -3,6 +3,7 @@
 /**
  * URLs GSO. GSO_APIS_ENV (test|prd) elige el bloque; las URLs no van en .env.
  * Auth/login llevan {code}/{groupCode} (PI|PIMFG|DW).
+ * Auth, api e intercompany del mismo entorno comparten host: el JWT no cruza 8023↔8024.
  * GetCompanies y SalesOrders/Created salen del host de Auth.
  * Websocket y préstamos: host por compañía, sin code.
  */
@@ -59,7 +60,7 @@ $environments = [
     ],
     'prd' => [
         'shared' => [
-            'base' => 'http://192.168.10.81:8023/api/{code}',
+            'base' => 'http://192.168.10.81:8024/api/{code}',
             'login' => '{base}/Auth',
             'auth' => '{base}',
             'api' => 'http://192.168.10.81:8024/api',
