@@ -35,7 +35,7 @@ final class CreateFacturaAction
     ) {}
 
     /**
-     * @return array{header: array<string, mixed>, message: string}
+     * @return array{header: array<string, mixed>, message: string, warning?: bool}
      */
     public function execute(IntercompanySession $session, int $id, float $freight): array
     {
@@ -91,6 +91,7 @@ final class CreateFacturaAction
             return [
                 'header' => $sync['header'],
                 'message' => $message.' '.($sync['released'] ? 'Entrega saliente liberada; datos fiscales actualizados.' : $sync['message']),
+                'warning' => ! $sync['released'],
             ];
         } catch (SolicitudException $e) {
             Log::warning('[Solicitud] outbound-deliveries tras DirectSales', ['id' => $id, 'ovId' => $ovId, 'error' => $e->getMessage()]);
@@ -99,6 +100,7 @@ final class CreateFacturaAction
                 'header' => $this->solicitudes->tryUpdate($id, ['isInconsistent' => true]) ?? $this->solicitudes->header($id, $session),
                 'message' => $message.' La factura se creó, pero no se pudo consultar la entrega saliente: '.$e->getMessage()
                     .' La solicitud quedó inconsistente hasta reintentar la consulta.',
+                'warning' => true,
             ];
         }
     }

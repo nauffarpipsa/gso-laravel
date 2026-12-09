@@ -30,11 +30,10 @@ Desarrollo del SPA: `composer run dev` (o `php artisan serve` + `npm run dev`). 
 
 Un contenedor: Nginx + PHP-FPM **8.5.13** (`serversideup/php:8.5.13-fpm-nginx`). El código se monta desde el server.
 
-1. Copiar este repo a `/home/administrator/projects/gso/test` (prod irá en `gso/prod`; tener `apiauthorization/uploads`).
-2. Completar `.env` **en el server**. Compilar el SPA (`public/build`) y `vendor`.
-3. Portainer → **Stacks** → **Add stack** → Web editor → pegar `docker-compose.yml` → **Deploy**.
+- Test: carpeta `gso/test`, stack `docker-compose.yml`, puerto **3005**, `GSO_APIS_ENV=test`.
+- Prd: carpeta `gso/prd`, stack `docker-compose.prd.yml`, puerto **3006**, `GSO_APIS_ENV=prd`.
 
-El document root es `public/`. El host publica el **3005** (`3005:80`).
+Completar `.env` **en el server**. Compilar el SPA (`public/build`) y `vendor` dentro del contenedor.
 
 ## Tenant y APIs
 

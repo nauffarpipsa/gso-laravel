@@ -616,6 +616,26 @@ class IntercompanySolicitudTest extends TestCase
             && ($request['isInconsistent'] ?? null) === false);
     }
 
+    public function test_factura_warns_when_outbound_is_not_released(): void
+    {
+        Sleep::fake();
+        $this->login([SolicitudPermission::CREAR_FACTURA]);
+        $confirmed = self::header(['confirmed' => true]);
+        $lines = self::details();
+        $lines[0]['quantityConfirmed'] = 5;
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($confirmed), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope($lines), 200),
+            '*/intercompany/DirectSales/outbound-deliveries/*' => Http::response(self::envelope([['status' => 'In Process']]), 200),
+            '*/intercompany/DirectSales' => Http::response(self::envelope(['baseBusinessTransactionDocumentId' => 'OV-9']), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$confirmed, 'hasOv' => true, 'ovId' => 'OV-9']), 200),
+        ]);
+
+        $response = $this->postJson('/api/intercompany/solicitudes/10/factura', ['freight' => 0]);
+        $response->assertOk()->assertJsonPath('warning', true)->assertJsonPath('data.ovId', 'OV-9');
+        $this->assertStringContainsString('Liberado', (string) $response->json('message'));
+    }
+
     public function test_factura_422_lets_user_reassign_lots(): void
     {
         $this->login([SolicitudPermission::CREAR_FACTURA]);
@@ -672,6 +692,7 @@ class IntercompanySolicitudTest extends TestCase
             'customerCompanyId' => (int) self::CROSS_CUSTOMER,
         ]);
         Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
             '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
             '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
                 ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'price' => 50, 'lineNumberSap' => 10],
@@ -697,7 +718,26 @@ class IntercompanySolicitudTest extends TestCase
             && $request['freightUsd'] == 4);
     }
 
-    public function test_pedido_compra_outside_cross_pair_must_match_solicitud_currency(): void
+    public function test_pedido_compra_rejects_currency_not_in_company_list(): void
+    {
+        $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
+        $header = self::header([
+            'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
+            'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
+        ]);
+        $companies = self::companies();
+        $companies[0]['listCurrencies'] = self::listCurrencies(['HNL']);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope($companies), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', ['currency' => 'USD', 'freightUsd' => 4])
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'USD') && str_contains($message, 'HNL'));
+    }
+
+    public function test_pedido_compra_outside_cross_pair_can_use_session_currency(): void
     {
         $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
         $header = self::header([
@@ -705,15 +745,44 @@ class IntercompanySolicitudTest extends TestCase
             'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
         ]);
         Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
             '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
             '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
                 ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'price' => 50, 'lineNumberSap' => 10],
             ]), 200),
+            '*/intercompany/PurchaseOrders' => Http::response(self::envelope(['purchaseOrderId' => 'PO-1']), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$header, 'hasOc' => true, 'ocId' => 'PO-1']), 200),
         ]);
 
         $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', ['currency' => 'USD', 'freightUsd' => 4])
+            ->assertOk()
+            ->assertJsonPath('data.ocId', 'PO-1');
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'intercompany/PurchaseOrders')
+            && $request['currencyCode'] === 'USD'
+            && $request['items'][0]['netAmount'] == 2);
+    }
+
+    public function test_factura_proveedor_rejects_currency_not_in_company_list(): void
+    {
+        $this->login([SolicitudPermission::CREAR_FACTURA_PROVEEDOR]);
+        $header = self::header([
+            'confirmed' => true, 'purchaseOrderPossible' => true, 'hasOc' => true, 'ocId' => 'PO-1',
+            'deliveryInId' => '280413',
+        ]);
+        $companies = self::companies();
+        $companies[0]['listCurrencies'] = self::listCurrencies(['HNL']);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope($companies), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/factura-proveedor', [
+            'date' => '2026-12-09',
+            'currency' => 'USD',
+        ])
             ->assertStatus(422)
-            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'HNL'));
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'USD') && str_contains($message, 'HNL'));
     }
 
     public function test_entrega_entrante_retries_task_and_accepts_soft_success(): void

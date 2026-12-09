@@ -24,7 +24,7 @@ final class SyncEntregaSalienteAction
     /**
      * Reintento manual desde el detalle.
      *
-     * @return array{header: array<string, mixed>, message: string}
+     * @return array{header: array<string, mixed>, message: string, warning?: bool}
      */
     public function execute(IntercompanySession $session, int $id): array
     {
@@ -39,6 +39,7 @@ final class SyncEntregaSalienteAction
         return [
             'header' => $result['header'],
             'message' => $result['released'] ? 'Entrega saliente liberada. Puede crear el pedido de compra.' : $result['message'],
+            'warning' => ! $result['released'],
         ];
     }
 
@@ -116,6 +117,6 @@ final class SyncEntregaSalienteAction
 
         return "La factura se creó, pero la entrega saliente {$detail}. "
             .'La solicitud quedó inconsistente y el pedido de compra está bloqueado. '
-            .'Use «Reintentar entrega saliente» cuando el estado sea Released.';
+            .'Use «Reintentar entrega saliente» cuando el estado sea Liberado.';
     }
 }

@@ -72,7 +72,7 @@ export function sapHint(s: Solicitud): string {
     return 'Factura creada. Esta solicitud no admite pedido de compra, entrega ni factura de proveedor.';
   }
   if (pendingOutbound(s)) {
-    return `Factura ${s.ovId} creada, pero la entrega saliente no está Released. El pedido de compra está bloqueado; use «Reintentar entrega saliente».`;
+    return `Factura ${s.ovId} creada, pero la entrega saliente no está liberada. El pedido de compra está bloqueado; use «Reintentar entrega saliente».`;
   }
   if (s.isInconsistent) {
     return s.ovId !== ''

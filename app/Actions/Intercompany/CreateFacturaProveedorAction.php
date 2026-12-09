@@ -4,6 +4,7 @@ namespace App\Actions\Intercompany;
 
 use App\Http\Integrations\IntercompanyResponse;
 use App\Http\Integrations\IntercompanySapClient;
+use App\Intercompany\CompanyCatalog;
 use App\Intercompany\IntercompanySession;
 use App\Intercompany\SapDocument;
 use App\Intercompany\SolicitudConfig;
@@ -16,7 +17,7 @@ use App\Intercompany\SolicitudMapper;
  * Líneas e importes salen del pedido de compra en SAP (flete ya prorrateado);
  * grossAmount = totalInvoce de la entrega saliente (misma moneda; en el par
  * 3100000–3000000, factura USD sobre solicitud HNL se divide por exchangeRate).
- * Sin moneda explícita se usa la del pedido de compra.
+ * La moneda debe estar en Company/Get listCurrencies de la compañía de sesión.
  */
 final class CreateFacturaProveedorAction
 {
@@ -24,27 +25,24 @@ final class CreateFacturaProveedorAction
         private readonly IntercompanySapClient $sap,
         private readonly Solicitudes $solicitudes,
         private readonly SolicitudConfig $config,
+        private readonly CompanyCatalog $companies,
     ) {}
 
     /**
      * @return array{header: array<string, mixed>, message: string}
      */
-    public function execute(IntercompanySession $session, int $id, string $date, ?string $currency): array
+    public function execute(IntercompanySession $session, int $id, string $date, string $currency): array
     {
         $header = $this->solicitudes->confirmedHeader($id, $session);
         self::assertCanCreate($header);
         $ocId = SolicitudMapper::text($header['ocId'] ?? '')
             ?: throw new SolicitudException('La solicitud no tiene ocId (pedido de compra) para la factura de proveedor');
 
+        $currency = SolicitudMapper::currency($currency);
+        $this->companies->assertCurrency($session->companyCode, $currency, $session);
         $order = $this->purchaseOrder($ocId);
-        $orderCurrency = self::orderCurrency($order);
-        $currency = $currency === null ? null : SolicitudMapper::currency($currency);
-        if ($currency !== null && $orderCurrency !== '' && $currency !== $orderCurrency) {
-            throw new SolicitudException("La moneda de la factura de proveedor ({$currency}) no coincide con la del pedido de compra ({$orderCurrency}). Use la misma moneda del pedido.");
-        }
-        $invoiceCurrency = $orderCurrency ?: ($currency ?? SapDocument::currency($header));
 
-        $response = $this->sap->supplierInvoice($this->payload($header, $order, $ocId, $date.'T00:00:00', $invoiceCurrency, $session->userName));
+        $response = $this->sap->supplierInvoice($this->payload($header, $order, $ocId, $date.'T00:00:00', $currency, $session->userName));
         if (! $response->ok()) {
             throw SolicitudException::upstream('Error en SAP (Invoice/CreateSupplierInvoice): '.$response->message());
         }
@@ -136,29 +134,6 @@ final class CreateFacturaProveedorAction
         }
 
         return [];
-    }
-
-    /**
-     * @param  array<string, mixed>  $order
-     */
-    private static function orderCurrency(array $order): string
-    {
-        $code = SolicitudMapper::currency($order['currencyCode'] ?? $order['CurrencyCode'] ?? '');
-        if ($code !== '') {
-            return $code;
-        }
-        foreach (self::orderItems($order) as $row) {
-            foreach (['netAmount', 'NetAmount', 'netUnitPrice', 'NetUnitPrice'] as $key) {
-                if (is_array($row[$key] ?? null)) {
-                    $code = SolicitudMapper::currency($row[$key]['currencyCode'] ?? $row[$key]['CurrencyCode'] ?? '');
-                    if ($code !== '') {
-                        return $code;
-                    }
-                }
-            }
-        }
-
-        return '';
     }
 
     /**

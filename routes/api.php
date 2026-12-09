@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CompanyCurrencyController;
 use App\Http\Controllers\Api\ContribucionCategoriasController;
 use App\Http\Controllers\Api\ContribucionProductoController;
 use App\Http\Controllers\Api\DocumentosController;
@@ -25,6 +26,7 @@ Route::get('/auth/me', [AuthController::class, 'me']);
 
 Route::middleware(['gso.session', 'gso.idle', 'gso.token'])->group(function (): void {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/catalog/currencies', [CompanyCurrencyController::class, 'index']);
     Route::post('/session/ping', [SessionController::class, 'ping']);
     Route::put('/session/timeout', [SessionController::class, 'updateTimeout']);
 

@@ -47,14 +47,19 @@ final class SolicitudSapController extends Controller
     {
         $input = $request->validated();
 
-        return $this->result($action->execute($session, $solicitud, $input['date'], $input['currency'] ?? null));
+        return $this->result($action->execute($session, $solicitud, $input['date'], $input['currency']));
     }
 
     /**
-     * @param  array{header: array<string, mixed>, message: string}  $result
+     * @param  array{header: array<string, mixed>, message: string, warning?: bool}  $result
      */
     private function result(array $result): JsonResponse
     {
-        return response()->json(['data' => SolicitudMapper::header($result['header']), 'message' => $result['message']]);
+        $payload = ['data' => SolicitudMapper::header($result['header']), 'message' => $result['message']];
+        if (($result['warning'] ?? false) === true) {
+            $payload['warning'] = true;
+        }
+
+        return response()->json($payload);
     }
 }

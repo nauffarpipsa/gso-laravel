@@ -165,27 +165,29 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
   async function run(title: string, action: () => Promise<SapResult>, onSuccess?: () => void) {
     setBusy(title);
     setNotice(null);
+    let next: Notice | null = null;
     try {
       const result = await action();
       await reservas.releaseAll();
       onSuccess?.();
-      setNotice({ tone: 'success', text: result.message });
       await reload();
+      next = { tone: result.warning === true ? 'warning' : 'success', text: result.message };
     } catch (err) {
       const reasignable = apiErrorFlag(err, 'allowReassignLots');
-      setNotice({
+      next = {
         tone: reasignable ? 'warning' : 'danger',
         text:
           apiErrorMessage(err, 'La operación no se completó') +
           (reasignable ? ' Puede reasignar lotes o volver a crear la factura.' : ''),
         allowReassign: reasignable,
-      });
+      };
       if (!reasignable) {
         setSapKind(null);
       }
       await reload();
     } finally {
       setBusy(null);
+      setNotice(next);
     }
   }
 

@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScreenModal } from '../../../components/ScreenModal';
-import { isCrossCompanyPoPair } from '../lib/currencies';
+import { apiErrorMessage } from '../../../lib/apiError';
+import {
+  companyCurrencies,
+  defaultCompanyCurrency,
+  type CompanyCurrency,
+} from '../../../lib/companyCurrencies';
 import { intercompanyApi } from '../lib/intercompanyApi';
 import { todayIso } from '../lib/solicitudStatus';
 import type { IntercompanyConfig, SapResult, Solicitud } from '../lib/types';
@@ -23,25 +28,52 @@ const TITLE: Record<SapKind, string> = {
   facturaProveedor: 'Crear factura de proveedor',
 };
 
+function usesCompanyCurrency(kind: SapKind): boolean {
+  return kind === 'pedidoCompra' || kind === 'facturaProveedor';
+}
+
 export function SapActionModal({ kind, solicitud, config, busy = false, onConfirm, onClose }: SapActionModalProps) {
   const sinFlete = solicitud.headSapcode !== null && config.skipFreightHeadSapcodes.includes(solicitud.headSapcode);
-  const crossPo = isCrossCompanyPoPair(
-    solicitud.customerCompanyId,
-    solicitud.supplierCompanyId,
-    config.crossCompanyPoIds,
-  );
-  const solicitudCurrency = solicitud.currency;
   const [freight, setFreight] = useState(0);
-  const [currency, setCurrency] = useState<string>(solicitud.currency === 'USD' ? 'USD' : 'HNL');
+  const [currency, setCurrency] = useState('');
+  const [monedas, setMonedas] = useState<CompanyCurrency[]>([]);
+  const [monedasError, setMonedasError] = useState<string | null>(null);
   const [freightUsd, setFreightUsd] = useState(sinFlete ? 0 : solicitud.freightUsd);
   const [date, setDate] = useState(todayIso());
 
-  const poCurrency = crossPo ? currency : solicitudCurrency;
-  const needsFreightUsd = kind === 'pedidoCompra' && poCurrency === 'USD' && !sinFlete;
+  useEffect(() => {
+    if (!usesCompanyCurrency(kind)) {
+      return;
+    }
+    let alive = true;
+    companyCurrencies()
+      .then((list) => {
+        if (!alive) {
+          return;
+        }
+        setMonedas(list);
+        const preferred = list.some((row) => row.currencyCode === solicitud.currency)
+          ? solicitud.currency
+          : defaultCompanyCurrency(list);
+        setCurrency(preferred);
+      })
+      .catch((err: unknown) => {
+        if (alive) {
+          setMonedasError(apiErrorMessage(err, 'No fue posible cargar las monedas de la compañía'));
+        }
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [kind, solicitud.currency]);
+
+  const needsFreightUsd = kind === 'pedidoCompra' && currency === 'USD' && !sinFlete;
   const invalid =
     (kind === 'factura' && !(freight >= 0)) ||
     (needsFreightUsd && !(freightUsd >= 0)) ||
-    (kind === 'facturaProveedor' && date === '');
+    (kind === 'facturaProveedor' && date === '') ||
+    (usesCompanyCurrency(kind) && (currency === '' || monedasError !== null));
 
   function confirm() {
     const id = solicitud.id;
@@ -49,9 +81,9 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
       factura: () => intercompanyApi.factura(id, sinFlete ? 0 : freight),
       entregaSaliente: () => intercompanyApi.entregaSaliente(id),
       pedidoCompra: () =>
-        intercompanyApi.pedidoCompra(id, poCurrency, poCurrency === 'USD' ? freightUsd : null),
+        intercompanyApi.pedidoCompra(id, currency, currency === 'USD' ? freightUsd : null),
       entregaEntrante: () => intercompanyApi.entregaEntrante(id),
-      facturaProveedor: () => intercompanyApi.facturaProveedor(id, date, null),
+      facturaProveedor: () => intercompanyApi.facturaProveedor(id, date, currency),
     };
     onConfirm(runners[kind]);
   }
@@ -93,26 +125,16 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
 
       {kind === 'pedidoCompra' ? (
         <div className="d-flex flex-column gap-5">
-          {crossPo ? (
-            <div>
-              <label htmlFor="sap-currency" className="form-label fw-semibold required">Moneda del pedido</label>
-              <select
-                id="sap-currency"
-                className="form-select form-select-solid"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-              >
-                <option value="HNL" disabled={solicitud.currency === 'USD'}>HNL</option>
-                <option value="USD">USD</option>
-              </select>
-              <div className="form-text">Solo en este par de compañías se puede convertir el pedido de HNL a USD.</div>
-            </div>
-          ) : (
-            <p className="mb-0">
-              El pedido de compra se creará en la moneda de la solicitud ({solicitudCurrency}).
-            </p>
-          )}
-          {poCurrency === 'USD' && !sinFlete ? (
+          <CurrencySelect
+            id="sap-currency"
+            value={currency}
+            monedas={monedas}
+            error={monedasError}
+            disabled={busy}
+            onChange={setCurrency}
+            hint="Elija la moneda en la que se enviará el pedido de compra a SAP."
+          />
+          {currency === 'USD' && !sinFlete ? (
             <div>
               <label htmlFor="sap-freight-usd" className="form-label fw-semibold required">Flete (USD)</label>
               <input
@@ -141,7 +163,15 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
-          <p className="mb-0 text-muted">La factura de proveedor usa la moneda del pedido de compra.</p>
+          <CurrencySelect
+            id="sap-invoice-currency"
+            value={currency}
+            monedas={monedas}
+            error={monedasError}
+            disabled={busy}
+            onChange={setCurrency}
+            hint="Elija la moneda en la que se enviará la factura de proveedor a SAP."
+          />
         </div>
       ) : null}
 
@@ -155,5 +185,41 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
         </p>
       ) : null}
     </ScreenModal>
+  );
+}
+
+type CurrencySelectProps = {
+  id: string;
+  value: string;
+  monedas: CompanyCurrency[];
+  error: string | null;
+  disabled: boolean;
+  onChange: (code: string) => void;
+  hint: string;
+};
+
+function CurrencySelect({ id, value, monedas, error, disabled, onChange, hint }: CurrencySelectProps) {
+  return (
+    <div>
+      <label htmlFor={id} className="form-label fw-semibold required">
+        Moneda
+      </label>
+      <select
+        id={id}
+        className="form-select form-select-solid"
+        value={value}
+        disabled={disabled || monedas.length === 0}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {monedas.length === 0 ? <option value="">{error ?? 'Cargando monedas…'}</option> : null}
+        {monedas.map((row) => (
+          <option key={row.currencyCode} value={row.currencyCode}>
+            {row.currencyCode}
+            {row.currencyName !== '' ? ` — ${row.currencyName}` : ''}
+          </option>
+        ))}
+      </select>
+      {error !== null ? <div className="form-text text-danger">{error}</div> : <div className="form-text">{hint}</div>}
+    </div>
   );
 }

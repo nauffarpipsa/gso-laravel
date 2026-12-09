@@ -3,6 +3,7 @@
 namespace App\Actions\Intercompany;
 
 use App\Http\Integrations\IntercompanySapClient;
+use App\Intercompany\CompanyCatalog;
 use App\Intercompany\IntercompanySession;
 use App\Intercompany\SapDocument;
 use App\Intercompany\SolicitudConfig;
@@ -15,11 +16,12 @@ use DateTimeZone;
 /**
  * Paso 2 SAP: pedido de compra (PurchaseOrders).
  *
- * Fuera del par 3100000–3000000 el pedido usa la moneda de la solicitud (`price`).
- * En ese par: HNL solo si la solicitud es HNL; USD + solicitud USD usa `priceUsd`;
- * USD + solicitud HNL convierte price / exchangeRate. En USD el flete lo indica
- * el usuario ya convertido (freightUsd). Con flete: listUnitPriceAmount = total
- * de línea y baseQuantity = cantidad.
+ * La moneda debe estar en Company/Get listCurrencies de la compañía de sesión.
+ * Misma moneda que la solicitud: `price` (o `priceUsd` en el par 3100000–3000000 si es USD).
+ * USD sobre solicitud no USD: convierte price / exchangeRate. Otras combinaciones
+ * envían `price` en la moneda elegida (conversiones pendientes). En USD el flete
+ * lo indica el usuario (freightUsd). Con flete: listUnitPriceAmount = total de
+ * línea y baseQuantity = cantidad.
  */
 final class CreatePedidoCompraAction
 {
@@ -29,6 +31,7 @@ final class CreatePedidoCompraAction
         private readonly IntercompanySapClient $sap,
         private readonly Solicitudes $solicitudes,
         private readonly SolicitudConfig $config,
+        private readonly CompanyCatalog $companies,
     ) {}
 
     /**
@@ -42,6 +45,7 @@ final class CreatePedidoCompraAction
         $requestCurrency = SapDocument::currency($header)
             ?: throw new SolicitudException('La solicitud no tiene moneda (currency) configurada');
         $currency = SolicitudMapper::currency($currency);
+        $this->companies->assertCurrency($session->companyCode, $currency, $session);
         $cross = $this->config->isCrossCompanyPoPair(
             SolicitudMapper::text($header['customerCompanyId'] ?? ''),
             SolicitudMapper::text($header['supplierCompanyId'] ?? ''),
@@ -96,37 +100,22 @@ final class CreatePedidoCompraAction
     private function pricing(array $header, string $currency, ?float $freightUsd, string $requestCurrency, bool $cross): array
     {
         $freight = SolicitudMapper::number($header['freight'] ?? 0);
-        if (! $cross) {
-            if ($currency !== $requestCurrency) {
-                throw new SolicitudException("El pedido de compra debe crearse en la moneda de la solicitud ({$requestCurrency}).");
-            }
-            if ($currency === 'USD') {
-                $freight = $this->freightUsd($freightUsd);
+        if ($currency === 'USD') {
+            $freight = $this->freightUsd($freightUsd);
+        }
+        if ($currency === 'USD' && $requestCurrency !== 'USD') {
+            $rate = SolicitudMapper::number($header['exchangeRate'] ?? 0);
+            if ($rate <= 0) {
+                throw new SolicitudException('No se puede crear el pedido en USD: el tipo de cambio (exchangeRate) de la solicitud es 0 o no está disponible. Espere a que la entrega saliente se libere o verifique la factura.');
             }
 
-            return [$requestCurrency, $freight, ['mode' => 'price', 'rate' => 0.0]];
+            return ['USD', $freight, ['mode' => 'convert', 'rate' => $rate]];
         }
-        if (! in_array($currency, ['HNL', 'USD'], true)) {
-            throw new SolicitudException(
-                'Entre las compañías '.implode(' y ', $this->config->crossCompanyPoIds()).' el pedido de compra solo admite HNL o USD.'
-            );
-        }
-        if ($requestCurrency === 'USD' && $currency === 'HNL') {
-            throw new SolicitudException('No es posible crear el pedido de compra en lempiras (HNL): esta solicitud se registró en dólares (USD). Cree el pedido en USD.');
-        }
-        if ($currency !== 'USD') {
-            return [$requestCurrency, $freight, ['mode' => 'price', 'rate' => 0.0]];
-        }
-        $freight = $this->freightUsd($freightUsd);
-        if ($requestCurrency === 'USD') {
+        if ($currency === 'USD' && $cross) {
             return ['USD', $freight, ['mode' => 'priceUsd', 'rate' => 0.0]];
         }
-        $rate = SolicitudMapper::number($header['exchangeRate'] ?? 0);
-        if ($rate <= 0) {
-            throw new SolicitudException('No se puede crear el pedido en USD: el tipo de cambio (exchangeRate) de la solicitud es 0 o no está disponible. Espere a que la entrega saliente se libere o verifique la factura.');
-        }
 
-        return ['USD', $freight, ['mode' => 'convert', 'rate' => $rate]];
+        return [$currency, $freight, ['mode' => 'price', 'rate' => 0.0]];
     }
 
     private function freightUsd(?float $freightUsd): float

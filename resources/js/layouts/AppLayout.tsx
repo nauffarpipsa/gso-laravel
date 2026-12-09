@@ -13,6 +13,7 @@ import { appBasePath } from '../lib/config';
 import { destroyKeenNode, initKeenShell, releaseDesktopSidebarInlineStyles, toggleSidebarMinimize } from '../lib/keen';
 import { countryFlagFile } from '../lib/menuIcons';
 import { applyStoredPageLanguage } from '../lib/pageTranslation';
+import { clearCompanyCurrencies } from '../lib/companyCurrencies';
 import { clearRecentPages } from '../lib/recentPages';
 import { api } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
@@ -54,6 +55,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       await api.post('/auth/logout');
     } finally {
       clear();
+      clearCompanyCurrencies();
       clearRecentPages();
       const base = appBasePath() === '/' ? '' : appBasePath();
       window.location.assign(`${base}/login`);

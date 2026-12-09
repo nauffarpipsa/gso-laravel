@@ -112,6 +112,7 @@ export type SolicitudDetalle = {
 export type SapResult = {
   data: Solicitud;
   message: string;
+  warning?: boolean;
 };
 
 export type LoteDisponible = {
