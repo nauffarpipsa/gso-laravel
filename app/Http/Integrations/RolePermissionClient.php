@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * Proxy IAM Auth API: /api/{groupCode}/Role|Permission|…
+ * Proxy IAM Auth API: /api/{groupCode}/Role|Permission|Country|Brach|…
  * groupCode = tenant api_code (PI|DW).
  */
 final class RolePermissionClient
@@ -112,6 +112,14 @@ final class RolePermissionClient
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    public function listBranches(): array
+    {
+        return $this->listOrEmpty($this->get('/Brach/Get'));
+    }
+
+    /**
      * @param  array<string, mixed>|null  $query
      */
     private function get(string $path, ?array $query = null): mixed
@@ -162,7 +170,7 @@ final class RolePermissionClient
                 ->asJson()
                 ->timeout(60)
                 ->connectTimeout(15)
-                ->retry(3, 300, static fn ($exception): bool => $exception instanceof ConnectionException);
+                ->retry(3, 300, static fn ($exception): bool => $exception instanceof ConnectionException, throw: false);
 
             $response = match (strtoupper($method)) {
                 'GET' => $pending->get($url),

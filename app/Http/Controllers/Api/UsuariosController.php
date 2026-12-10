@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Auth\CanonicalSessionStore;
 use App\Http\Controllers\Controller;
-use App\Http\Integrations\BranchClient;
+use App\Http\Integrations\RolePermissionClient;
 use App\Http\Integrations\UserClient;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -16,7 +16,7 @@ final class UsuariosController extends Controller
 {
     public function __construct(
         private readonly UserClient $users,
-        private readonly BranchClient $branches,
+        private readonly RolePermissionClient $catalog,
         private readonly CanonicalSessionStore $store,
     ) {}
 
@@ -164,7 +164,7 @@ final class UsuariosController extends Controller
     public function sedes(): JsonResponse
     {
         try {
-            $data = $this->branches->list();
+            $data = $this->catalog->listBranches();
         } catch (RuntimeException $e) {
             return $this->upstreamError($e);
         }

@@ -240,4 +240,82 @@ class UsuariosApiTest extends TestCase
 
         $this->assertSame(['http://192.168.10.81:8023/api/PI/UsersByCompany/Delete/77'], $deleted);
     }
+
+    public function test_sedes_proxies_brach_get(): void
+    {
+        $this->login();
+
+        Http::fake(function ($request) {
+            if ($request->method() === 'GET' && str_contains($request->url(), '/Brach/Get')) {
+                $this->assertSame('Bearer secret-token', $request->header('Authorization')[0] ?? null);
+
+                return Http::response([
+                    'statusResult' => true,
+                    'dataResult' => [
+                        ['branchId' => 1, 'name' => 'Sede Central'],
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['statusResult' => false, 'messageResult' => 'unexpected '.$request->url()], 500);
+        });
+
+        $this->getJson('/api/sedes')
+            ->assertOk()
+            ->assertJsonPath('data.0.branchId', 1)
+            ->assertJsonPath('data.0.name', 'Sede Central');
+    }
+
+    public function test_sedes_upstream_error_returns_json_status(): void
+    {
+        $this->login();
+
+        Http::fake(function ($request) {
+            if ($request->method() === 'GET' && str_contains($request->url(), '/Brach/Get')) {
+                return Http::response([
+                    'statusResult' => false,
+                    'messageResult' => 'Token ausente o inválido.',
+                ], 401);
+            }
+
+            return Http::response(['statusResult' => false, 'messageResult' => 'unexpected '.$request->url()], 500);
+        });
+
+        $this->getJson('/api/sedes')
+            ->assertUnauthorized()
+            ->assertJsonPath('message', 'Token ausente o inválido.');
+    }
+
+    public function test_update_reports_upstream_failure_instead_of_generic_server_error(): void
+    {
+        $this->login();
+
+        Http::fake(function ($request) {
+            $url = $request->url();
+
+            if ($request->method() === 'PUT' && str_contains($url, '/User/Update')) {
+                return Http::response([
+                    'statusResult' => false,
+                    'messageResult' => 'El rol no pertenece a la aplicación.',
+                ], 500);
+            }
+
+            return Http::response(['statusResult' => false, 'messageResult' => 'unexpected '.$url], 500);
+        });
+
+        $this->putJson('/api/usuarios/10', [
+            'roleId' => 2,
+            'firstName' => 'Juan',
+            'lastName' => 'Perez',
+            'phone' => '999',
+            'email' => 'juan@example.com',
+            'buyerCode' => 'B1',
+            'supplierCode' => 'S1',
+            'status' => true,
+            'idApplication' => 1,
+            'companyIds' => [200],
+        ])
+            ->assertStatus(500)
+            ->assertJsonPath('message', 'El rol no pertenece a la aplicación.');
+    }
 }
