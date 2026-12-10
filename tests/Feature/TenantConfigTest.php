@@ -20,6 +20,7 @@ class TenantConfigTest extends TestCase
         $this->assertSame('http://192.168.10.81:8023/api/PI/Auth', $tenant->api('login'));
         $this->assertSame('http://192.168.10.81:8023/api/PI', $tenant->api('auth'));
         $this->assertSame('test', config('gso-apis.env'));
+        $this->assertSame('gso-session-test', config('session.cookie'));
         $this->assertSame('http://192.168.10.81:8023/api', $tenant->api('api'));
         $this->assertSame('http://192.168.10.81:8023/api', $tenant->api('intercompany'));
         $this->assertSame($tenant->api('api'), $tenant->api('pagos_sap'));

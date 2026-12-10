@@ -121,15 +121,15 @@ return [
     | Session Cookie Name
     |--------------------------------------------------------------------------
     |
-    | Here you may change the name of the session cookie that is created by
-    | the framework. Typically, you should not need to change this value
-    | since doing so does not grant a meaningful security improvement.
+    | Test (:3005) and prd (:3006) share host 192.168.10.81. Browsers ignore
+    | port, so the cookie name must include GSO_APIS_ENV or one login
+    | overwrites the other and both sessions die.
     |
     */
 
     'cookie' => env(
         'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
+        Str::slug((string) env('APP_NAME', 'laravel')).'-session-'.env('GSO_APIS_ENV')
     ),
 
     /*
