@@ -67,6 +67,8 @@ class ContribucionProductoApiTest extends TestCase
 
         Http::fake(function ($request) {
             if ($request->method() === 'GET' && str_contains($request->url(), '/ContributionProduct/Get')) {
+                $this->assertStringContainsString('companySapCode=PIP', $request->url());
+
                 return Http::response([
                     'statusResult' => true,
                     'dataResult' => [$this->sampleRecord()],

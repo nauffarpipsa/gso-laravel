@@ -7,6 +7,7 @@ use App\Http\Integrations\ItemHomologationClient;
 use App\Http\Requests\DeleteItemHomologationBulkRequest;
 use App\Http\Requests\StoreItemHomologationBulkRequest;
 use App\Http\Requests\UpdateItemHomologationBulkRequest;
+use App\Intercompany\ProviderListFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -15,16 +16,16 @@ final class HomologacionAfiliadasController extends Controller
 {
     public function __construct(
         private readonly ItemHomologationClient $client,
+        private readonly ProviderListFilter $providers,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $filters = [
-            'buyerCompanyId' => $request->query('buyerCompanyId'),
-            'buyerItemId' => $request->query('buyerItemId'),
-            'providerCompanyId' => $request->query('providerCompanyId'),
-            'providerItemId' => $request->query('providerItemId'),
-        ];
+        $filters = $this->providers->filters(
+            $request,
+            ['buyerCompanyId', 'buyerItemId', 'providerCompanyId', 'providerItemId'],
+            'providerCompanyId',
+        );
 
         try {
             $data = $this->client->list($filters);

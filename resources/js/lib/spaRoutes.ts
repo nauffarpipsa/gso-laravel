@@ -14,6 +14,7 @@ export const SPA_ROUTES: SpaRoute[] = [
   { path: '/usuarios' },
   { path: '/homologacion-intercompany' },
   { path: '/contribucion-producto' },
+  { path: '/contribucion-sociedad' },
   { path: '/contribucion-categorias' },
   { path: '/homologacion-afiliadas' },
 ];

@@ -24,7 +24,7 @@ return [
     ],
     'features' => [
         'solicitud' => true,
-        'contributions' => false,
+        'contributions' => true,
         'operaciones' => false,
         'prestamos' => true,
         'creditos' => true,

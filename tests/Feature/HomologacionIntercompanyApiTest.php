@@ -68,6 +68,8 @@ class HomologacionIntercompanyApiTest extends TestCase
 
         Http::fake(function ($request) {
             if ($request->method() === 'GET' && str_contains($request->url(), '/CompanyCodeMapping/Get')) {
+                $this->assertStringContainsString('newCompanyId=PIP', $request->url());
+
                 return Http::response([
                     'statusResult' => true,
                     'dataResult' => [$this->sampleRecord()],

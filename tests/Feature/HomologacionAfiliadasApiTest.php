@@ -67,6 +67,8 @@ class HomologacionAfiliadasApiTest extends TestCase
 
         Http::fake(function ($request) {
             if ($request->method() === 'GET' && str_contains($request->url(), '/ItemHomologation/Get')) {
+                $this->assertStringContainsString('providerCompanyId=PIP', $request->url());
+
                 return Http::response([
                     'statusResult' => true,
                     'dataResult' => [$this->sampleRecord()],

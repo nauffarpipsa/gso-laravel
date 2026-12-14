@@ -30,6 +30,12 @@ const ContribucionProductoScreen = lazy(async () => {
   return { default: mod.ContribucionProductoScreen };
 });
 
+const ContribucionSociedadScreen = lazy(async () => {
+  const mod = await import('./screens/contribucion-sociedad/ContribucionSociedadScreen');
+
+  return { default: mod.ContribucionSociedadScreen };
+});
+
 const ContribucionCategoriasScreen = lazy(async () => {
   const mod = await import('./screens/contribucion-categorias/ContribucionCategoriasScreen');
 
@@ -171,6 +177,14 @@ export function App() {
             element={
               <Suspense fallback={<ScreenFallback label="contribución" />}>
                 <ContribucionProductoScreen />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/contribucion-sociedad"
+            element={
+              <Suspense fallback={<ScreenFallback label="sociedad" />}>
+                <ContribucionSociedadScreen />
               </Suspense>
             }
           />

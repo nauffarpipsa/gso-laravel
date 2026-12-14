@@ -7,6 +7,7 @@ use App\Http\Integrations\CompanyCodeMappingClient;
 use App\Http\Requests\DeleteCompanyCodeMappingBulkRequest;
 use App\Http\Requests\StoreCompanyCodeMappingBulkRequest;
 use App\Http\Requests\UpdateCompanyCodeMappingBulkRequest;
+use App\Intercompany\ProviderListFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -15,16 +16,16 @@ final class HomologacionIntercompanyController extends Controller
 {
     public function __construct(
         private readonly CompanyCodeMappingClient $client,
+        private readonly ProviderListFilter $providers,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $filters = [
-            'newCompanyId' => $request->query('newCompanyId'),
-            'oldCompanyId' => $request->query('oldCompanyId'),
-            'newCode' => $request->query('newCode'),
-            'oldCode' => $request->query('oldCode'),
-        ];
+        $filters = $this->providers->filters(
+            $request,
+            ['newCompanyId', 'oldCompanyId', 'newCode', 'oldCode'],
+            'newCompanyId',
+        );
 
         try {
             $data = $this->client->list($filters);

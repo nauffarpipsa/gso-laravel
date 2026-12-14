@@ -7,6 +7,7 @@ use App\Http\Integrations\ContributionProductClient;
 use App\Http\Requests\DeleteContributionProductBulkRequest;
 use App\Http\Requests\StoreContributionProductBulkRequest;
 use App\Http\Requests\UpdateContributionProductBulkRequest;
+use App\Intercompany\ProviderListFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -15,15 +16,16 @@ final class ContribucionProductoController extends Controller
 {
     public function __construct(
         private readonly ContributionProductClient $client,
+        private readonly ProviderListFilter $providers,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $filters = [
-            'companySapCode' => $request->query('companySapCode'),
-            'companySapCodeBuyer' => $request->query('companySapCodeBuyer'),
-            'country' => $request->query('country'),
-        ];
+        $filters = $this->providers->filters(
+            $request,
+            ['companySapCode', 'companySapCodeBuyer', 'country'],
+            'companySapCode',
+        );
 
         try {
             $data = $this->client->list($filters);

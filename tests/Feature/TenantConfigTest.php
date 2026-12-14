@@ -45,7 +45,7 @@ class TenantConfigTest extends TestCase
         $this->assertSame('pipsa', $tenant->authContract());
         $this->assertSame('DW', $tenant->apiCode());
         $this->assertFalse($tenant->feature('solicitud'));
-        $this->assertFalse($tenant->feature('contributions'));
+        $this->assertTrue($tenant->feature('contributions'));
         $this->assertFalse($tenant->feature('operaciones'));
         $this->assertTrue($tenant->feature('prestamos'));
         $this->assertTrue($tenant->feature('requisas'));

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CompanyCurrencyController;
 use App\Http\Controllers\Api\ContribucionCategoriasController;
 use App\Http\Controllers\Api\ContribucionProductoController;
+use App\Http\Controllers\Api\ContribucionSociedadController;
 use App\Http\Controllers\Api\DocumentosController;
 use App\Http\Controllers\Api\HomologacionAfiliadasController;
 use App\Http\Controllers\Api\HomologacionIntercompanyController;
@@ -63,6 +64,11 @@ Route::middleware(['gso.session', 'gso.idle', 'gso.token'])->group(function (): 
     Route::post('/contribucion-producto/bulk', [ContribucionProductoController::class, 'storeBulk']);
     Route::put('/contribucion-producto/bulk', [ContribucionProductoController::class, 'updateBulk']);
     Route::delete('/contribucion-producto/bulk', [ContribucionProductoController::class, 'destroyBulk']);
+
+    Route::get('/contribucion-sociedad', [ContribucionSociedadController::class, 'index']);
+    Route::post('/contribucion-sociedad/bulk', [ContribucionSociedadController::class, 'storeBulk']);
+    Route::put('/contribucion-sociedad/bulk', [ContribucionSociedadController::class, 'updateBulk']);
+    Route::delete('/contribucion-sociedad/bulk', [ContribucionSociedadController::class, 'destroyBulk']);
 
     Route::get('/contribucion-categorias', [ContribucionCategoriasController::class, 'index']);
     Route::post('/contribucion-categorias/bulk', [ContribucionCategoriasController::class, 'storeBulk']);

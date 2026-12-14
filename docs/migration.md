@@ -43,6 +43,7 @@ Estado: **pendiente** = aún no hay pantalla SPA. **spa** = ruta React + BFF.
 | Solicitud intercompany | `solicitud` | `apps/import_export/solicitud/` | spa `/intercompany` |
 | Contribución categorías | `contributions` | `apps/import_export/contribution_category/` | spa `/contribucion-categorias` |
 | Contribución producto | `contributions` | `apps/import_export/contribution_product/` | spa `/contribucion-producto` |
+| Contribución sociedad | `contributions` | Intercompany `ContributionCompany` (sin pantalla PHP) | spa `/contribucion-sociedad` |
 | Combinaciones | `operaciones` | `apps/Operaciones/Combinaciones/` | legado |
 | Movimientos inventario | `operaciones` | `apps/Operaciones/movimientos_inventario/` | legado |
 | Préstamos (maestro + reportes) | `prestamos` | host distinto (`gso-apis` préstamos) | legado |

@@ -12,6 +12,10 @@ const PATH_ALIASES: Record<string, string[]> = {
     '/contribucion-producto',
     'apps/import_export/contribution_product/index.php',
   ],
+  '/contribucion-sociedad': [
+    '/contribucion-sociedad',
+    'apps/import_export/contribution_company/index.php',
+  ],
   '/contribucion-categorias': [
     '/contribucion-categorias',
     'apps/import_export/contribution_category/index.php',
