@@ -50,6 +50,25 @@ class SolicitudConfigTest extends TestCase
         (new SolicitudConfig)->directSalesEmployeeId();
     }
 
+    public function test_tax_overrides_match_customer_supplier_pairs(): void
+    {
+        config([
+            'solicitud.direct_sales_tax_code' => '500',
+            'solicitud.direct_sales_tax_overrides' => '3000000|3100000=310,1000000|3100000=310',
+            'solicitud.purchase_order_tax_code' => '1',
+            'solicitud.purchase_order_tax_overrides' => '3000000|3100000=10,1000000|3100000=10',
+        ]);
+
+        $config = new SolicitudConfig;
+
+        $this->assertSame('310', $config->directSalesTaxCode('1000000', '3100000'));
+        $this->assertSame('310', $config->directSalesTaxCode('3000000', '3100000'));
+        $this->assertSame('500', $config->directSalesTaxCode('3100000', '1000000'));
+        $this->assertSame('10', $config->purchaseOrderTaxCode('1000000', '3100000'));
+        $this->assertSame('10', $config->purchaseOrderTaxCode('3000000', '3100000'));
+        $this->assertSame('1', $config->purchaseOrderTaxCode('3100000', '1000000'));
+    }
+
     public function test_cross_company_po_pair_is_only_3100000_and_3000000(): void
     {
         $config = new SolicitudConfig;
