@@ -9,6 +9,8 @@ type ProductosTableProps = {
   qty: Map<string, number>;
   search: string;
   onQuantity: (productId: string, quantity: number) => void;
+  /** Cambia tras una carga masiva para que el grid vuelva a pintar cantidades. */
+  catalogStamp?: number;
 };
 
 type QtyContextValue = {
@@ -23,7 +25,7 @@ const QtyContext = createContext<QtyContextValue>({
   },
 });
 
-export function ProductosTable({ productos, qty, search, onQuantity }: ProductosTableProps) {
+export function ProductosTable({ productos, qty, search, onQuantity, catalogStamp = 0 }: ProductosTableProps) {
   const context = useMemo(() => ({ qty, onQuantity }), [qty, onQuantity]);
 
   if (productos.length === 0) {
@@ -32,7 +34,7 @@ export function ProductosTable({ productos, qty, search, onQuantity }: Productos
 
   return (
     <QtyContext.Provider value={context}>
-      <ProductosGrid rows={productos} search={search} />
+      <ProductosGrid key={catalogStamp} rows={productos} search={search} />
     </QtyContext.Provider>
   );
 }

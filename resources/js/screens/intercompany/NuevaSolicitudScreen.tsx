@@ -42,6 +42,7 @@ export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
   const [search, setSearch] = useState('');
   const [qty, setQty] = useState<Map<string, number>>(new Map());
   const [excelRows, setExcelRows] = useState<ExcelPreviewRow[] | null>(null);
+  const [catalogStamp, setCatalogStamp] = useState(0);
   const [excelError, setExcelError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -249,6 +250,7 @@ export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
                     productos={productos}
                     qty={qty}
                     search={search}
+                    catalogStamp={catalogStamp}
                     onQuantity={onQuantity}
                   />
                 ) : null}
@@ -317,6 +319,8 @@ export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
               return next;
             });
             setExcelRows(null);
+            setCatalogStamp((n) => n + 1);
+            setPaso(2);
           }}
         />
       ) : null}

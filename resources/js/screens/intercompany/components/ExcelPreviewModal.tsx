@@ -23,7 +23,7 @@ export function ExcelPreviewModal({ rows, onApply, onClose }: ExcelPreviewModalP
             Cancelar
           </button>
           <button type="button" className="btn btn-primary" disabled={ok.length === 0} onClick={() => onApply(ok)}>
-            Cargar {ok.length} artículo(s) válidos
+            Aceptar y continuar ({ok.length})
           </button>
         </>
       }
@@ -31,7 +31,7 @@ export function ExcelPreviewModal({ rows, onApply, onClose }: ExcelPreviewModalP
       <p className="text-muted fs-7">
         {ok.length} fila(s) válida(s)
         {errors.length > 0 ? ` · ${errors.length} con error (no se cargan)` : ''}.
-        Los códigos repetidos ya vienen acumulados.
+        Los códigos repetidos ya vienen acumulados. Al aceptar se pasa a confirmar destino y almacén.
       </p>
       <div className="table-responsive">
         <table className="table table-row-dashed align-middle fs-7 gy-2 mb-0">

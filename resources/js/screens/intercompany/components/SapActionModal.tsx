@@ -109,15 +109,7 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
         ) : (
           <div>
             <label htmlFor="sap-freight" className="form-label fw-semibold required">Flete ({solicitud.currency})</label>
-            <input
-              id="sap-freight"
-              type="number"
-              min={0}
-              step="0.01"
-              className="form-control form-control-solid"
-              value={freight}
-              onChange={(e) => setFreight(Number(e.target.value))}
-            />
+            <MoneyInput id="sap-freight" value={freight} onChange={setFreight} disabled={busy} />
             <div className="form-text">La factura espera a que la entrega saliente quede liberada; puede tardar varios minutos.</div>
           </div>
         )
@@ -137,15 +129,7 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
           {currency === 'USD' && !sinFlete ? (
             <div>
               <label htmlFor="sap-freight-usd" className="form-label fw-semibold required">Flete (USD)</label>
-              <input
-                id="sap-freight-usd"
-                type="number"
-                min={0}
-                step="0.01"
-                className="form-control form-control-solid"
-                value={freightUsd}
-                onChange={(e) => setFreightUsd(Number(e.target.value))}
-              />
+              <MoneyInput id="sap-freight-usd" value={freightUsd} onChange={setFreightUsd} disabled={busy} />
             </div>
           ) : null}
         </div>
@@ -197,6 +181,56 @@ type CurrencySelectProps = {
   onChange: (code: string) => void;
   hint: string;
 };
+
+function moneyText(value: number): string {
+  return value === 0 ? '' : String(value);
+}
+
+function parseMoneyInput(raw: string): number | null {
+  const text = raw.trim();
+  if (text === '') {
+    return 0;
+  }
+  if (!/^\d*[.,]?\d{0,2}$/.test(text)) {
+    return null;
+  }
+  const amount = Number(text.replace(',', '.'));
+
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+type MoneyInputProps = {
+  id: string;
+  value: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+};
+
+function MoneyInput({ id, value, disabled = false, onChange }: MoneyInputProps) {
+  const [text, setText] = useState(moneyText(value));
+
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      className="form-control form-control-solid"
+      value={text}
+      disabled={disabled}
+      placeholder="0"
+      onChange={(e) => {
+        const next = e.target.value;
+        const amount = parseMoneyInput(next);
+        if (amount === null) {
+          return;
+        }
+        setText(next);
+        onChange(amount);
+      }}
+    />
+  );
+}
 
 function CurrencySelect({ id, value, monedas, error, disabled, onChange, hint }: CurrencySelectProps) {
   return (
