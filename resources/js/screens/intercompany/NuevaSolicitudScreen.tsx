@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeenIcon } from '../../components/KeenIcon';
 import { usePermission } from '../../hooks/usePermission';
 import { apiErrorMessage } from '../../lib/apiError';
@@ -19,13 +19,41 @@ import { downloadExcelTemplate, parseExcelAgainstCatalog, type ExcelPreviewRow }
 import { intercompanyApi } from './lib/intercompanyApi';
 import { PERM } from './lib/permissions';
 import { formatInteger } from './lib/solicitudStatus';
+import type { CopiaSolicitud, Producto } from './lib/types';
 
 type Props = {
+  copia?: CopiaSolicitud | null;
   onClose: () => void;
   onCreated: (id: number) => void;
 };
 
-export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
+type CopiaAplicada = { qty: Map<string, number>; faltantes: string[] };
+
+/** Cruza los artículos copiados con el catálogo vigente (código o homologado). */
+function aplicarCopia(copia: CopiaSolicitud, catalog: Producto[]): CopiaAplicada {
+  const byCode = new Map<string, Producto>();
+  catalog.forEach((p) => {
+    byCode.set(p.productId.trim().toUpperCase(), p);
+    const buyer = (p.buyerItemId ?? '').trim().toUpperCase();
+    if (buyer !== '' && !byCode.has(buyer)) {
+      byCode.set(buyer, p);
+    }
+  });
+  const qty = new Map<string, number>();
+  const faltantes: string[] = [];
+  copia.items.forEach((item) => {
+    const product = byCode.get(item.itemCode.trim().toUpperCase());
+    if (product === undefined) {
+      faltantes.push(item.itemCode);
+      return;
+    }
+    qty.set(product.productId, (qty.get(product.productId) ?? 0) + item.quantity);
+  });
+
+  return { qty, faltantes };
+}
+
+export function NuevaSolicitudScreen({ copia = null, onClose, onCreated }: Props) {
   const canCreate = usePermission(PERM.crearManual);
   const canElegirProveedor = usePermission(PERM.elegirProveedor);
   const canFiltrarGrupo = usePermission(PERM.filtrarGrupo);
@@ -46,10 +74,37 @@ export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
   const [excelError, setExcelError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [copiaAviso, setCopiaAviso] = useState<string | null>(null);
+  const [copiaPendiente, setCopiaPendiente] = useState(copia !== null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const setDestino = destino.setDestino;
 
   const details = useMemo(() => detailsFromCatalog(productos, qty), [productos, qty]);
   const count = selectedCount(qty);
+
+  const copiaProveedor = copia?.supplierCompanyId ?? null;
+  const copiaProveedorAplicada = useRef(false);
+  useEffect(() => {
+    if (copiaProveedor !== null && !copiaProveedorAplicada.current) {
+      copiaProveedorAplicada.current = true;
+      setDestino({ proveedor: copiaProveedor });
+    }
+  }, [copiaProveedor, setDestino]);
+
+  const proveedorListo = !canElegirProveedor || destino.destino.proveedor !== null;
+  if (copia !== null && copiaPendiente && ready && proveedorListo && !loading && productos.length > 0) {
+    setCopiaPendiente(false);
+    const { qty: copiadas, faltantes } = aplicarCopia(copia, productos);
+    const sinCatalogo = faltantes.length > 0 ? ` No están en el catálogo vigente y no se copiaron: ${faltantes.join(', ')}.` : '';
+    if (copiadas.size === 0) {
+      setCopiaAviso(`Ningún artículo de la solicitud #${copia.origenId} está en el catálogo de la proveedora.${sinCatalogo}`);
+    } else {
+      setQty(copiadas);
+      setCatalogStamp((n) => n + 1);
+      setCopiaAviso(`Artículos copiados de la solicitud #${copia.origenId}. Revise destino y almacén.${sinCatalogo}`);
+      setPaso(2);
+    }
+  }
 
   if (!canCreate) {
     return null;
@@ -103,7 +158,7 @@ export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
         shell={false}
         title={
           <>
-            Crear solicitud
+            {copia !== null ? `Copiar solicitud #${copia.origenId}` : 'Crear solicitud'}
             <span className="badge badge-light-primary fs-7 ms-3">Paso {paso} de 2</span>
           </>
         }
@@ -127,6 +182,20 @@ export function NuevaSolicitudScreen({ onClose, onCreated }: Props) {
           <ApiErrorAlert message={configError} onRetry={retryConfig} />
           <ApiErrorAlert message={destino.error} onRetry={destino.retry} />
           {submitError !== null ? <div className="alert alert-danger">{submitError}</div> : null}
+          {copiaPendiente && catalogError === null ? (
+            <div className="alert alert-light-primary d-flex align-items-center gap-3">
+              <span className="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span>
+              Cargando catálogo para copiar los artículos de la solicitud #{copia?.origenId}…
+            </div>
+          ) : null}
+          {copiaAviso !== null ? (
+            <div className="alert alert-light-info d-flex align-items-center justify-content-between gap-3">
+              <span>{copiaAviso}</span>
+              <button type="button" className="btn btn-sm btn-icon" aria-label="Cerrar aviso" onClick={() => setCopiaAviso(null)}>
+                <KeenIcon className="ki-duotone ki-cross fs-2" paths={2} />
+              </button>
+            </div>
+          ) : null}
 
           {config !== null ? (
             <WizardPasos

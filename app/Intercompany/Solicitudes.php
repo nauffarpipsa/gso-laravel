@@ -55,6 +55,9 @@ final class Solicitudes
         if (! SolicitudMapper::flag($header['confirmed'] ?? false)) {
             throw new SolicitudException('La solicitud debe estar confirmada');
         }
+        if (! SolicitudMapper::flag($header['status'] ?? false)) {
+            throw new SolicitudException('La solicitud está cancelada; no se puede continuar el proceso en SAP');
+        }
 
         return $header;
     }

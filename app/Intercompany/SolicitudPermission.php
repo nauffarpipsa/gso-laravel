@@ -23,6 +23,8 @@ final class SolicitudPermission
 
     public const RECHAZAR = 'btn_solicitud_i_rechazar_solicitud';
 
+    public const EDITAR_MARGEN = 'btn_solicitud_i_editar_margen';
+
     public const CREAR_FACTURA = 'btn_solicitud_i_crear_factura';
 
     public const CREAR_PEDIDO_COMPRA = 'btn_solicitud_i_crear_pedido_compra';

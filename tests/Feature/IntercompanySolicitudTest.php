@@ -552,6 +552,113 @@ class IntercompanySolicitudTest extends TestCase
             && $request['details'][1]['quantityConfirmed'] == 0);
     }
 
+    public function test_margin_update_sends_only_edited_lines(): void
+    {
+        $this->login([SolicitudPermission::EDITAR_MARGEN]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header(['confirmed' => true])), 200),
+        ]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/margen', [
+            'details' => [['id' => 502, 'price' => 12.5, 'pricePorcentage' => 0.05, 'comentario' => ' Cliente solicita entrega parcial ']],
+        ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Margen actualizado');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->data() === ['details' => [['id' => 502, 'price' => 12.5, 'pricePorcentage' => 0.05, 'comentario' => 'Cliente solicita entrega parcial']]]);
+    }
+
+    public function test_margin_update_requires_comment_per_line(): void
+    {
+        $this->login([SolicitudPermission::EDITAR_MARGEN]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/margen', [
+            'details' => [['id' => 501, 'price' => 9, 'pricePorcentage' => 0.1, 'comentario' => '   ']],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['details.0.comentario']);
+    }
+
+    public function test_margin_update_blocked_after_direct_sale(): void
+    {
+        $this->login([SolicitudPermission::EDITAR_MARGEN]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9'])), 200),
+        ]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/margen', [
+            'details' => [['id' => 501, 'price' => 9, 'pricePorcentage' => 0.1, 'comentario' => 'Ajuste']],
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'No se puede editar el margen: la venta directa ya fue creada en SAP');
+
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'PUT');
+    }
+
+    public function test_margin_update_requires_permission(): void
+    {
+        $this->login([SolicitudPermission::CONFIRMAR]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/margen', [
+            'details' => [['id' => 501, 'price' => 9, 'pricePorcentage' => 0.1, 'comentario' => 'Ajuste']],
+        ])->assertForbidden();
+    }
+
+    public function test_reject_pending_request_zeroes_quantities(): void
+    {
+        $this->login([SolicitudPermission::RECHAZAR]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header(['status' => true])), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope(self::details()), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope(self::header(['status' => false])), 200),
+        ]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/rechazar')
+            ->assertOk()
+            ->assertJsonPath('message', 'Solicitud rechazada');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request['status'] === false
+            && $request['confirmed'] === false
+            && $request['details'][0]['quantityConfirmed'] == 0);
+    }
+
+    public function test_cancel_confirmed_request_keeps_quantities(): void
+    {
+        $this->login([SolicitudPermission::RECHAZAR]);
+        $header = self::header(['confirmed' => true, 'status' => true, 'hasOv' => true, 'ovId' => 'OV-9']);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$header, 'status' => false]), 200),
+        ]);
+
+        $this->putJson('/api/intercompany/solicitudes/10/rechazar')
+            ->assertOk()
+            ->assertJsonPath('data.status', false)
+            ->assertJsonPath('data.confirmed', true)
+            ->assertJsonPath('message', 'Solicitud cancelada');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->data() === ['status' => false]);
+    }
+
+    public function test_cancelled_request_cannot_continue_in_sap(): void
+    {
+        $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header([
+                'confirmed' => true, 'status' => false, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
+            ])), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', ['currency' => 'HNL'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'cancelada'));
+    }
+
     public function test_only_supplier_can_confirm(): void
     {
         $this->login([SolicitudPermission::CONFIRMAR]);
@@ -566,6 +673,22 @@ class IntercompanySolicitudTest extends TestCase
             'invSapcode' => 'INV-1',
             'details' => [['id' => 501, 'quantityConfirmed' => 1, 'lotes' => [['lote' => 'L1', 'quantity' => 1]]]],
         ])->assertForbidden();
+    }
+
+    public function test_factura_blocks_usd_freight_above_limit(): void
+    {
+        $this->login([SolicitudPermission::CREAR_FACTURA]);
+        Http::fake([
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope(self::header([
+                'confirmed' => true, 'currency' => 'USD',
+            ])), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/factura', ['freight' => 1800.01])
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'creada en USD'));
+
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'DirectSales'));
     }
 
     public function test_factura_creates_direct_sale_and_syncs_released_outbound(): void

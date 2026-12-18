@@ -35,6 +35,7 @@
         <env name="GSO_IDLE_SECONDS" value="1200"/>
         <env name="SOLICITUD_RESERVAS_ENABLED" value="true"/>
         <env name="SOLICITUD_SALES_ORG_ID" value="3031000"/>
+        <env name="SOLICITUD_MAX_FREIGHT_USD" value="1800"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

@@ -12,6 +12,7 @@ import { ApiErrorAlert } from './components/ApiErrorAlert';
 import { BusyOverlay } from './components/BusyOverlay';
 import { LineasTable, sumLotes, type LineaDraft, type ModoLineas } from './components/LineasTable';
 import { LotesModal } from './components/LotesModal';
+import { MargenTable, margenCambio, margenDe } from './components/MargenTable';
 import { PageToolbar } from './components/PageToolbar';
 import { SapActionBar, type SapKind } from './components/SapActionBar';
 import { SapActionModal } from './components/SapActionModal';
@@ -22,19 +23,20 @@ import { useSolicitudDetalle } from './hooks/useSolicitudDetalle';
 import { intercompanyApi } from './lib/intercompanyApi';
 import { PERM } from './lib/permissions';
 import { hasInvoice, workflowBadge, workflowOf } from './lib/solicitudStatus';
-import type { Linea, SapResult, SolicitudDetalle, UnidadInventario } from './lib/types';
+import type { CopiaSolicitud, Linea, LineaMargen, SapResult, SolicitudDetalle, UnidadInventario } from './lib/types';
 
 type Notice = { tone: 'success' | 'danger' | 'warning'; text: string; allowReassign?: boolean };
 
-const BUSY_TITLE: Record<SapKind | 'confirmar' | 'rechazar' | 'lotes', string> = {
+const BUSY_TITLE: Record<SapKind | 'confirmar' | 'rechazar' | 'lotes' | 'margen', string> = {
   factura: 'Creando factura en SAP (incluye espera de entrega saliente)',
   entregaSaliente: 'Consultando entrega saliente en SAP',
   pedidoCompra: 'Creando pedido de compra en SAP',
   entregaEntrante: 'Creando entrega entrante en SAP (notificación → tareas → confirmación)',
   facturaProveedor: 'Creando factura de proveedor en SAP',
   confirmar: 'Confirmando cantidades',
-  rechazar: 'Rechazando solicitud',
+  rechazar: 'Anulando solicitud',
   lotes: 'Guardando lotes',
+  margen: 'Guardando margen',
 };
 
 function buildDraft(detalle: SolicitudDetalle | null): Map<number, LineaDraft> {
@@ -50,15 +52,19 @@ type Props = {
   id: number;
   autoOpenPdf?: boolean;
   onClose: () => void;
+  onCopy: (copia: CopiaSolicitud) => void;
 };
 
-export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, onClose }: Props) {
+export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, onClose, onCopy }: Props) {
   const tenant = useAuthStore((s) => s.tenant);
   const allowed = useScreenAccess('/intercompany') && tenant?.features.solicitud === true;
 
   const canConfirm = usePermission(PERM.confirmar);
   const canReject = usePermission(PERM.rechazar);
+  const canCreateManual = usePermission(PERM.crearManual);
+  const canCopiar = usePermission(PERM.copiarSolicitud);
   const canFactura = usePermission(PERM.crearFactura);
+  const canEditarMargen = usePermission(PERM.editarMargen);
   const { config, error: configError, retry: retryConfig } = useIntercompanyConfig();
   const { detalle, loading, error, reload } = useSolicitudDetalle(allowed ? solicitudId : null);
   const reservas = useLotReservations(solicitudId, config?.reservasEnabled === true);
@@ -66,6 +72,7 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
   const [draftSource, setDraftSource] = useState<SolicitudDetalle | null>(null);
   const [draft, setDraft] = useState<Map<number, LineaDraft>>(new Map());
   const [reasignando, setReasignando] = useState(false);
+  const [margen, setMargen] = useState<Map<number, LineaMargen> | null>(null);
   const [unidades, setUnidades] = useState<UnidadInventario[]>([]);
   const [invSapcode, setInvSapcode] = useState('');
   const [lotesDe, setLotesDe] = useState<Linea | null>(null);
@@ -85,6 +92,7 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
     setDraftSource(detalle);
     setDraft(buildDraft(detalle));
     setReasignando(false);
+    setMargen(null);
   }
 
   const s = detalle?.cabecera ?? null;
@@ -94,6 +102,18 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
     s !== null && esProveedor && workflow === 'CONFIRMED' && !hasInvoice(s) && !s.isInconsistent && (canConfirm || canFactura);
   const modo: ModoLineas =
     esProveedor && workflow === 'SENT' && canConfirm ? 'confirmar' : puedeReasignar && reasignando ? 'reasignar' : 'lectura';
+  const puedeAnular = esProveedor && canReject && (workflow === 'SENT' || workflow === 'CONFIRMED');
+  const anularLabel = workflow === 'CONFIRMED' ? 'Cancelar Solicitud' : 'Rechazar';
+  const puedeCopiar = s !== null && !esProveedor && canCopiar && canCreateManual && (detalle?.lineas.length ?? 0) > 0;
+  const puedeEditarMargen =
+    s !== null &&
+    esProveedor &&
+    canEditarMargen &&
+    (workflow === 'SENT' || workflow === 'CONFIRMED') &&
+    !hasInvoice(s) &&
+    !s.isInconsistent &&
+    !reasignando;
+  const editandoMargen = margen !== null;
 
   useEffect(() => {
     const previo = s?.invSapcode ?? '';
@@ -205,11 +225,53 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
     void run(BUSY_TITLE.rechazar, () => intercompanyApi.rechazar(id));
   }
 
+  function copiar() {
+    if (s === null) {
+      return;
+    }
+    onCopy({
+      origenId: s.id,
+      supplierCompanyId: s.supplierCompanyId,
+      items: lineas
+        .filter((l) => l.quantityRequested > 0)
+        .map((l) => ({ itemCode: l.itemCode, quantity: l.quantityRequested })),
+    });
+  }
+
   function guardarLotes() {
     const details = lineas
       .filter((l) => l.quantityConfirmed > 0)
       .map((l) => ({ id: l.id, lotes: draft.get(l.id)?.lotes ?? [] }));
     void run(BUSY_TITLE.lotes, () => intercompanyApi.reasignarLotes(id, details));
+  }
+
+  const margenEditadas = margen === null ? [] : lineas.flatMap((l) => {
+    const d = margen.get(l.id);
+    return d !== undefined && margenCambio(l, d) ? [{ ...d, comentario: d.comentario.trim() }] : [];
+  });
+  const margenBlocker =
+    margenEditadas.length === 0
+      ? 'Modifique al menos una línea.'
+      : margenEditadas.some((d) => d.comentario === '')
+        ? 'El comentario es obligatorio en cada línea editada.'
+        : null;
+
+  function updateMargen(lineaId: number, patch: Partial<LineaMargen>) {
+    setMargen((prev) => {
+      if (prev === null) {
+        return prev;
+      }
+      const next = new Map(prev);
+      const current = next.get(lineaId);
+      if (current !== undefined) {
+        next.set(lineaId, { ...current, ...patch });
+      }
+      return next;
+    });
+  }
+
+  function guardarMargen() {
+    void run(BUSY_TITLE.margen, () => intercompanyApi.editarMargen(id, margenEditadas));
   }
 
   function cancelarReasignacion() {
@@ -245,6 +307,18 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
               <KeenIcon className="ki-duotone ki-file fs-2" paths={2} />
               PDF
             </button>
+            {puedeCopiar ? (
+              <button type="button" className="btn btn-sm btn-light-info" onClick={copiar} disabled={busy !== null}>
+                <KeenIcon className="ki-duotone ki-copy fs-2" paths={1} />
+                Copiar solicitud
+              </button>
+            ) : null}
+            {puedeAnular ? (
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => setPregunta('rechazar')} disabled={busy !== null}>
+                <KeenIcon className="ki-duotone ki-cross-circle fs-2" paths={2} />
+                {anularLabel}
+              </button>
+            ) : null}
           </>
         }
       />
@@ -286,7 +360,18 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
                 <div className="card-header min-h-50px">
                   <h3 className="card-title fw-bold fs-5">Artículos</h3>
                   <div className="card-toolbar gap-2">
-                    {puedeReasignar && !reasignando ? (
+                    {puedeEditarMargen && !editandoMargen ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-light-warning"
+                        onClick={() => setMargen(new Map(lineas.map((l) => [l.id, margenDe(l)])))}
+                        disabled={busy !== null}
+                      >
+                        <KeenIcon className="ki-duotone ki-pencil fs-3" paths={2} />
+                        Editar Margen
+                      </button>
+                    ) : null}
+                    {puedeReasignar && !reasignando && !editandoMargen ? (
                       <button type="button" className="btn btn-sm btn-light-primary" onClick={() => setReasignando(true)}>
                         Reasignar lotes
                       </button>
@@ -304,23 +389,39 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
                     value={invSapcode}
                     onChange={setInvSapcode}
                   />
-                  <LineasTable
-                    lineas={lineas}
-                    confirmed={s.confirmed}
-                    modo={modo}
-                    draft={draft}
-                    onLotes={setLotesDe}
-                  />
+                  {margen !== null ? (
+                    <MargenTable lineas={lineas} draft={margen} disabled={busy !== null} onChange={updateMargen} />
+                  ) : (
+                    <LineasTable
+                      lineas={lineas}
+                      confirmed={s.confirmed}
+                      modo={modo}
+                      draft={draft}
+                      onLotes={setLotesDe}
+                    />
+                  )}
                 </div>
 
-                {modo === 'confirmar' ? (
+                {editandoMargen ? (
+                  <div className="card-footer d-flex flex-wrap align-items-center justify-content-end gap-3">
+                    {margenBlocker !== null ? <span className="text-muted fs-7 me-auto">{margenBlocker}</span> : null}
+                    <button type="button" className="btn btn-light" onClick={() => setMargen(null)} disabled={busy !== null}>
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={guardarMargen}
+                      disabled={busy !== null || margenBlocker !== null}
+                    >
+                      Guardar margen ({margenEditadas.length})
+                    </button>
+                  </div>
+                ) : null}
+
+                {modo === 'confirmar' && !editandoMargen ? (
                   <div className="card-footer d-flex flex-wrap align-items-center justify-content-end gap-3">
                     {confirmBlocker !== null ? <span className="text-muted fs-7 me-auto">{confirmBlocker}</span> : null}
-                    {canReject ? (
-                      <button type="button" className="btn btn-light-danger" disabled={busy !== null} onClick={() => setPregunta('rechazar')}>
-                        Rechazar
-                      </button>
-                    ) : null}
                     <button
                       type="button"
                       className="btn btn-primary"
@@ -391,26 +492,38 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
 
       {pregunta !== null ? (
         <ScreenModal
-          title={pregunta === 'confirmar' ? 'Confirmar cantidades' : 'Rechazar solicitud'}
+          title={pregunta === 'confirmar' ? 'Confirmar cantidades' : anularLabel}
           onClose={() => setPregunta(null)}
           footer={
             <>
               <button type="button" className="btn btn-light" onClick={() => setPregunta(null)}>
-                Cancelar
+                Volver
               </button>
               <button
                 type="button"
                 className={`btn ${pregunta === 'confirmar' ? 'btn-primary' : 'btn-danger'}`}
                 onClick={pregunta === 'confirmar' ? confirmar : rechazar}
               >
-                {pregunta === 'confirmar' ? 'Confirmar' : 'Rechazar'}
+                {pregunta === 'confirmar' ? 'Confirmar' : anularLabel}
               </button>
             </>
           }
         >
-          {pregunta === 'confirmar'
-            ? `Se confirmarán ${totalConfirmado} unidad(es) con los lotes asignados. Después solo podrá reasignar lotes antes de facturar.`
-            : 'La solicitud quedará rechazada y no podrá continuar el proceso.'}
+          {pregunta === 'confirmar' ? (
+            `Se confirmarán ${totalConfirmado} unidad(es) con los lotes asignados. Después solo podrá reasignar lotes antes de facturar.`
+          ) : workflow === 'CONFIRMED' ? (
+            <>
+              <p>La solicitud quedará cancelada y no podrá continuar el proceso en SAP.</p>
+              {s !== null && hasInvoice(s) ? (
+                <div className="alert alert-warning mb-0">
+                  Ya existen documentos en SAP (venta directa {s.ovId || 's/n'}
+                  {s.ocId !== '' ? `, pedido ${s.ocId}` : ''}). Cancelar aquí no los anula en SAP; revíselos allá.
+                </div>
+              ) : null}
+            </>
+          ) : (
+            'La solicitud quedará rechazada y no podrá continuar el proceso.'
+          )}
         </ScreenModal>
       ) : null}
 

@@ -6,8 +6,41 @@ type CopyIdButtonProps = {
   className?: string;
 };
 
+type CopyState = 'idle' | 'copied' | 'failed';
+
+/** `navigator.clipboard` solo existe en HTTPS/localhost; el server de test va por HTTP (IP:puerto). */
+function copyWithSelection(text: string): boolean {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.top = '0';
+  area.style.left = '0';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    document.body.removeChild(area);
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  if (window.isSecureContext && navigator.clipboard !== undefined) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return copyWithSelection(text);
+    }
+  }
+
+  return copyWithSelection(text);
+}
+
 export function CopyIdButton({ id, className = 'btn btn-icon btn-sm btn-active-light-primary' }: CopyIdButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<CopyState>('idle');
   const timer = useRef(0);
 
   useEffect(() => {
@@ -19,22 +52,19 @@ export function CopyIdButton({ id, className = 'btn btn-icon btn-sm btn-active-l
   }
 
   function copy() {
-    void navigator.clipboard.writeText(id).then(() => {
-      setCopied(true);
+    void copyText(id).then((ok) => {
+      setState(ok ? 'copied' : 'failed');
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), 1_600);
+      timer.current = window.setTimeout(() => setState('idle'), 1_600);
     });
   }
 
+  const label = state === 'copied' ? 'Copiado' : state === 'failed' ? `No se pudo copiar ${id}` : `Copiar ${id}`;
+  const icon = state === 'copied' ? 'ki-check' : state === 'failed' ? 'ki-cross' : 'ki-copy';
+
   return (
-    <button
-      type="button"
-      className={className}
-      title={copied ? 'Copiado' : `Copiar ${id}`}
-      aria-label={copied ? 'Copiado' : `Copiar ${id}`}
-      onClick={copy}
-    >
-      <KeenIcon className={`ki-duotone ${copied ? 'ki-check' : 'ki-copy'} fs-2`} paths={2} />
+    <button type="button" className={className} title={label} aria-label={label} onClick={copy}>
+      <KeenIcon className={`ki-duotone ${icon} fs-2`} paths={2} />
     </button>
   );
 }

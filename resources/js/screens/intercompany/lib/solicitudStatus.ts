@@ -1,21 +1,23 @@
 import type { Linea, Solicitud } from './types';
 
-export type Workflow = 'SENT' | 'CONFIRMED' | 'REJECTED';
+export type Workflow = 'SENT' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
 
 export type Proceso = { key: string; label: string; badge: string };
 
+/** Rechazada = anulada antes de confirmar; cancelada = anulada ya confirmada (conserva cantidades). */
 export function workflowOf(s: Solicitud): Workflow {
-  if (s.confirmed) {
-    return 'CONFIRMED';
+  if (!s.status) {
+    return s.confirmed ? 'CANCELLED' : 'REJECTED';
   }
 
-  return s.status ? 'SENT' : 'REJECTED';
+  return s.confirmed ? 'CONFIRMED' : 'SENT';
 }
 
 const WORKFLOW: Record<Workflow, Proceso> = {
   SENT: { key: 'SENT', label: 'Sin Confirmar', badge: 'badge-light-warning' },
   CONFIRMED: { key: 'CONFIRMED', label: 'Confirmada', badge: 'badge-light-success' },
   REJECTED: { key: 'REJECTED', label: 'Rechazada', badge: 'badge-light-danger' },
+  CANCELLED: { key: 'CANCELLED', label: 'Cancelada', badge: 'badge-light-dark' },
 };
 
 export function workflowBadge(s: Solicitud): Proceso {

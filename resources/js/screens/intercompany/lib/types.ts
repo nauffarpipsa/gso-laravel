@@ -6,6 +6,7 @@ export type IntercompanyConfig = {
   defaultHeadSapcode: string;
   fechaRangoDias: number;
   skipFreightHeadSapcodes: string[];
+  maxFreightUsd: number;
   reservasEnabled: boolean;
   salesOrgIds: string[];
   crossCompanyPoIds: string[];
@@ -100,7 +101,15 @@ export type Linea = {
   pricePorcentage: number;
   priceUsd: number;
   weight: number;
+  comentario: string;
   lotes: LoteAsignado[];
+};
+
+export type LineaMargen = {
+  id: number;
+  price: number;
+  pricePorcentage: number;
+  comentario: string;
 };
 
 export type SolicitudDetalle = {
@@ -195,6 +204,13 @@ export type OrigenPedido = {
   orderId: string;
   customerId: string;
   items: { productId: string; quantity: number }[];
+};
+
+/** Artículos de una solicitud existente para precargar "Crear solicitud". */
+export type CopiaSolicitud = {
+  origenId: number;
+  supplierCompanyId: number;
+  items: { itemCode: string; quantity: number }[];
 };
 
 export type NuevaSolicitud = {

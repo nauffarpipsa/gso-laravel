@@ -9,6 +9,7 @@ import {
 import { intercompanyApi } from '../lib/intercompanyApi';
 import { todayIso } from '../lib/solicitudStatus';
 import type { IntercompanyConfig, SapResult, Solicitud } from '../lib/types';
+import { DecimalInput } from './DecimalInput';
 import type { SapKind } from './SapActionBar';
 
 type SapActionModalProps = {
@@ -69,8 +70,10 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
   }, [kind, solicitud.currency]);
 
   const needsFreightUsd = kind === 'pedidoCompra' && currency === 'USD' && !sinFlete;
+  const fleteUsdExcedido = kind === 'factura' && !sinFlete && solicitud.currency === 'USD' && freight > config.maxFreightUsd;
   const invalid =
     (kind === 'factura' && !(freight >= 0)) ||
+    fleteUsdExcedido ||
     (needsFreightUsd && !(freightUsd >= 0)) ||
     (kind === 'facturaProveedor' && date === '') ||
     (usesCompanyCurrency(kind) && (currency === '' || monedasError !== null));
@@ -109,8 +112,15 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
         ) : (
           <div>
             <label htmlFor="sap-freight" className="form-label fw-semibold required">Flete ({solicitud.currency})</label>
-            <MoneyInput id="sap-freight" value={freight} onChange={setFreight} disabled={busy} />
-            <div className="form-text">La factura espera a que la entrega saliente quede liberada; puede tardar varios minutos.</div>
+            <DecimalInput id="sap-freight" value={freight} onChange={setFreight} disabled={busy} />
+            {fleteUsdExcedido ? (
+              <div className="alert alert-warning py-3 mt-3 mb-0" role="alert">
+                La solicitud está creada en USD; el monto del flete no puede ser tan alto. Por favor valide el valor en USD
+                enviado por el área correspondiente.
+              </div>
+            ) : (
+              <div className="form-text">La factura espera a que la entrega saliente quede liberada; puede tardar varios minutos.</div>
+            )}
           </div>
         )
       ) : null}
@@ -129,7 +139,7 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
           {currency === 'USD' && !sinFlete ? (
             <div>
               <label htmlFor="sap-freight-usd" className="form-label fw-semibold required">Flete (USD)</label>
-              <MoneyInput id="sap-freight-usd" value={freightUsd} onChange={setFreightUsd} disabled={busy} />
+              <DecimalInput id="sap-freight-usd" value={freightUsd} onChange={setFreightUsd} disabled={busy} />
             </div>
           ) : null}
         </div>
@@ -181,56 +191,6 @@ type CurrencySelectProps = {
   onChange: (code: string) => void;
   hint: string;
 };
-
-function moneyText(value: number): string {
-  return value === 0 ? '' : String(value);
-}
-
-function parseMoneyInput(raw: string): number | null {
-  const text = raw.trim();
-  if (text === '') {
-    return 0;
-  }
-  if (!/^\d*[.,]?\d{0,2}$/.test(text)) {
-    return null;
-  }
-  const amount = Number(text.replace(',', '.'));
-
-  return Number.isFinite(amount) && amount >= 0 ? amount : null;
-}
-
-type MoneyInputProps = {
-  id: string;
-  value: number;
-  disabled?: boolean;
-  onChange: (value: number) => void;
-};
-
-function MoneyInput({ id, value, disabled = false, onChange }: MoneyInputProps) {
-  const [text, setText] = useState(moneyText(value));
-
-  return (
-    <input
-      id={id}
-      type="text"
-      inputMode="decimal"
-      autoComplete="off"
-      className="form-control form-control-solid"
-      value={text}
-      disabled={disabled}
-      placeholder="0"
-      onChange={(e) => {
-        const next = e.target.value;
-        const amount = parseMoneyInput(next);
-        if (amount === null) {
-          return;
-        }
-        setText(next);
-        onChange(amount);
-      }}
-    />
-  );
-}
 
 function CurrencySelect({ id, value, monedas, error, disabled, onChange, hint }: CurrencySelectProps) {
   return (

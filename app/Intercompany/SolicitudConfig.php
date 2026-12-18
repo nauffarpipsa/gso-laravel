@@ -119,6 +119,16 @@ final class SolicitudConfig
         return self::csv((string) config('solicitud.skip_freight_head_sapcodes'));
     }
 
+    public function maxFreightUsd(): float
+    {
+        $max = (float) self::required('max_freight_usd', 'SOLICITUD_MAX_FREIGHT_USD');
+        if ($max <= 0) {
+            throw new SolicitudException('SOLICITUD_MAX_FREIGHT_USD debe ser mayor a cero', 500);
+        }
+
+        return $max;
+    }
+
     public function freightStockId(): string
     {
         return trim((string) config('solicitud.flete_stock_id'));
@@ -189,6 +199,7 @@ final class SolicitudConfig
             'defaultHeadSapcode' => $this->defaultHeadSapcode(),
             'fechaRangoDias' => $this->fechaRangoDias(),
             'skipFreightHeadSapcodes' => $this->skipFreightHeadSapcodes(),
+            'maxFreightUsd' => $this->maxFreightUsd(),
             'reservasEnabled' => $this->reservasEnabled(),
             'salesOrgIds' => $this->salesOrgLabels(),
             'crossCompanyPoIds' => $this->crossCompanyPoIds(),

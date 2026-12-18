@@ -27,6 +27,8 @@ final class CreateFacturaAction
 
     private const TERMINO_DE_PAGO = '106';
 
+    private const FREIGHT_USD_TOO_HIGH = 'La solicitud está creada en USD; el monto del flete no puede ser tan alto. Por favor valide el valor en USD enviado por el área correspondiente.';
+
     public function __construct(
         private readonly IntercompanySapClient $sap,
         private readonly Solicitudes $solicitudes,
@@ -49,6 +51,9 @@ final class CreateFacturaAction
         $headSapcode = SolicitudMapper::scalar($header['headSapcode'] ?? null) ?? '';
         if ($freight > 0 && in_array($headSapcode, $this->config->skipFreightHeadSapcodes(), true)) {
             throw new SolicitudException("El almacén destino {$headSapcode} no lleva flete en la factura");
+        }
+        if (SapDocument::currency($header) === 'USD' && $freight > $this->config->maxFreightUsd()) {
+            throw new SolicitudException(self::FREIGHT_USD_TOO_HIGH);
         }
 
         $details = $this->solicitudes->details($id);

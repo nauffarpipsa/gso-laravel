@@ -3,6 +3,7 @@ import type {
   Compania,
   Contexto,
   IntercompanyConfig,
+  LineaMargen,
   LoteAsignado,
   LoteDisponible,
   LotesMeta,
@@ -82,6 +83,8 @@ export const intercompanyApi = {
   rechazar: (id: number) => send<SapResult>('put', `/intercompany/solicitudes/${id}/rechazar`),
   reasignarLotes: (id: number, details: Omit<LineaConfirmacion, 'quantityConfirmed'>[]) =>
     send<SapResult>('put', `/intercompany/solicitudes/${id}/lotes`, { details }),
+  editarMargen: (id: number, details: LineaMargen[]) =>
+    send<SapResult>('put', `/intercompany/solicitudes/${id}/margen`, { details }),
 
   factura: (id: number, freight: number) =>
     send<SapResult>('post', `/intercompany/solicitudes/${id}/factura`, { freight }, SAP_TIMEOUT_MS),

@@ -11,7 +11,7 @@ use App\Intercompany\SolicitudMapper;
 /**
  * PUT parcial de RequestHeader por el proveedor:
  * - confirmar: cantidades (≤ solicitada, enteras) + lotes que sumen lo confirmado + invSapcode.
- * - rechazar: todo en cero.
+ * - rechazar: pendiente → todo en cero; confirmada → cancelar (status false, conserva cantidades).
  * - lotes: reasignar lotes tras DirectSales 422 (confirmada, sin OV ni inconsistente).
  */
 final class UpdateSolicitudAction
@@ -30,6 +30,11 @@ final class UpdateSolicitudAction
     public function execute(IntercompanySession $session, int $id, string $accion, array $input): array
     {
         $header = $this->solicitudes->supplierHeader($id, $session);
+        if ($accion === 'rechazar' && SolicitudMapper::flag($header['confirmed'] ?? false)) {
+            self::assertActive($header);
+
+            return $this->solicitudes->update($id, ['status' => false], $session);
+        }
         $accion === 'lotes' ? self::assertCanReassignLots($header) : self::assertPending($header);
 
         $apiById = [];
@@ -64,8 +69,19 @@ final class UpdateSolicitudAction
      */
     private static function assertPending(array $header): void
     {
-        if (SolicitudMapper::flag($header['confirmed'] ?? false) || ! SolicitudMapper::flag($header['status'] ?? false)) {
+        self::assertActive($header);
+        if (SolicitudMapper::flag($header['confirmed'] ?? false)) {
             throw new SolicitudException('Solo se puede confirmar o rechazar una solicitud pendiente (Sin confirmar)');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $header
+     */
+    private static function assertActive(array $header): void
+    {
+        if (! SolicitudMapper::flag($header['status'] ?? false)) {
+            throw new SolicitudException('La solicitud ya está rechazada o cancelada');
         }
     }
 
@@ -77,6 +93,7 @@ final class UpdateSolicitudAction
         if (! SolicitudMapper::flag($header['confirmed'] ?? false)) {
             throw new SolicitudException('La solicitud debe estar confirmada para reasignar lotes');
         }
+        self::assertActive($header);
         if (SapDocument::hasInvoice($header)) {
             throw new SolicitudException('No se pueden reasignar lotes: la factura SAP ya existe');
         }

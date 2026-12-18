@@ -13,7 +13,7 @@ import { useSolicitudes } from './hooks/useSolicitudes';
 import './intercompany.css';
 import { PERM } from './lib/permissions';
 import { addDaysIso, todayIso } from './lib/solicitudStatus';
-import type { Vista } from './lib/types';
+import type { CopiaSolicitud, Vista } from './lib/types';
 import { NuevaSolicitudScreen } from './NuevaSolicitudScreen';
 import { SolicitudDetalleScreen } from './SolicitudDetalleScreen';
 
@@ -43,6 +43,7 @@ export function IntercompanyScreen() {
   const [entered, setEntered] = useState(false);
   const [detalleId, setDetalleId] = useState<number | null>(urlId);
   const [autoOpenPdf, setAutoOpenPdf] = useState(false);
+  const [copia, setCopia] = useState<CopiaSolicitud | null>(null);
 
   const filters = useMemo(() => {
     if (config === null) {
@@ -107,6 +108,7 @@ export function IntercompanyScreen() {
   }
 
   function openWizard(next: Wizard) {
+    setCopia(null);
     setEntered(false);
     setShown(next);
     setPanel(next);
@@ -114,6 +116,15 @@ export function IntercompanyScreen() {
 
   function closeWizard() {
     setPanel('list');
+  }
+
+  function openCopia(next: CopiaSolicitud) {
+    setCopia(next);
+    setAutoOpenPdf(false);
+    setShown('manual');
+    setPanel('manual');
+    const query = params.toString();
+    void navigate(query === '' ? '/intercompany' : `/intercompany?${query}`);
   }
 
   function closeDetalle() {
@@ -131,6 +142,7 @@ export function IntercompanyScreen() {
   }
 
   function openCreated(id: number) {
+    setCopia(null);
     setShown('detalle');
     setPanel('detalle');
     openDetalle(id, { pdf: true });
@@ -262,11 +274,16 @@ export function IntercompanyScreen() {
           onTransitionEnd={onWizardTransitionEnd}
         >
           {shown === 'manual' ? (
-            <NuevaSolicitudScreen onClose={closeWizard} onCreated={openCreated} />
+            <NuevaSolicitudScreen
+              key={copia?.origenId ?? 'nueva'}
+              copia={copia}
+              onClose={closeWizard}
+              onCreated={openCreated}
+            />
           ) : shown === 'pedido' ? (
             <DesdePedidoScreen onClose={closeWizard} onCreated={openCreated} />
           ) : detalleId !== null ? (
-            <SolicitudDetalleScreen id={detalleId} autoOpenPdf={autoOpenPdf} onClose={closeDetalle} />
+            <SolicitudDetalleScreen id={detalleId} autoOpenPdf={autoOpenPdf} onClose={closeDetalle} onCopy={openCopia} />
           ) : null}
         </div>
       ) : null}

@@ -130,6 +130,8 @@ Route::middleware(['gso.session', 'gso.idle', 'gso.token'])->group(function (): 
                     ->middleware($can(SolicitudPermission::CONFIRMAR));
                 Route::put('/rechazar', [SolicitudController::class, 'rechazar'])
                     ->middleware($can(SolicitudPermission::RECHAZAR));
+                Route::put('/margen', [SolicitudController::class, 'margen'])
+                    ->middleware($can(SolicitudPermission::EDITAR_MARGEN));
                 Route::put('/lotes', [SolicitudController::class, 'lotes'])
                     ->name('intercompany.solicitudes.lotes')
                     ->middleware($asignarLotes);

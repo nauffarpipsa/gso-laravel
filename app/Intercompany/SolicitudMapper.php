@@ -155,6 +155,7 @@ final class SolicitudMapper
             'pricePorcentage' => self::number($item['pricePorcentage'] ?? 0),
             'priceUsd' => self::number($item['priceUsd'] ?? 0),
             'weight' => self::number($item['weight'] ?? 0),
+            'comentario' => self::text($item['comentario'] ?? ''),
             'lotes' => $lotes,
         ];
     }

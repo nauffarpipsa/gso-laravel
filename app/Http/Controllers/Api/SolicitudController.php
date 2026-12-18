@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Actions\Intercompany\CreateSolicitudAction;
 use App\Actions\Intercompany\ListSolicitudesAction;
 use App\Actions\Intercompany\UpdateSolicitudAction;
+use App\Actions\Intercompany\UpdateSolicitudMargenAction;
 use App\Http\Controllers\Controller;
 use App\Http\Integrations\ReportViewerClient;
 use App\Http\Requests\Intercompany\StoreSolicitudRequest;
 use App\Http\Requests\Intercompany\UpdateSolicitudLinesRequest;
+use App\Http\Requests\Intercompany\UpdateSolicitudMargenRequest;
 use App\Intercompany\IntercompanySession;
 use App\Intercompany\SolicitudConfig;
 use App\Intercompany\Solicitudes;
@@ -64,9 +66,16 @@ final class SolicitudController extends Controller
         return $this->updated($action->execute($session, $solicitud, 'lotes', $request->validated()), 'Lotes reasignados. Puede volver a crear la factura.');
     }
 
+    public function margen(int $solicitud, UpdateSolicitudMargenRequest $request, IntercompanySession $session, UpdateSolicitudMargenAction $action): JsonResponse
+    {
+        return $this->updated($action->execute($session, $solicitud, $request->validated('details')), 'Margen actualizado');
+    }
+
     public function rechazar(int $solicitud, IntercompanySession $session, UpdateSolicitudAction $action): JsonResponse
     {
-        return $this->updated($action->execute($session, $solicitud, 'rechazar', []), 'Solicitud rechazada');
+        $header = $action->execute($session, $solicitud, 'rechazar', []);
+
+        return $this->updated($header, SolicitudMapper::flag($header['confirmed'] ?? false) ? 'Solicitud cancelada' : 'Solicitud rechazada');
     }
 
     public function pdf(int $solicitud, IntercompanySession $session, Solicitudes $solicitudes, ReportViewerClient $reports, SolicitudConfig $config): Response
