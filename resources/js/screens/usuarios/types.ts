@@ -8,6 +8,7 @@ export type UserRoleLink = {
 export type UserRow = {
   userId: number;
   roleId: number;
+  roleName?: string;
   firstName: string;
   lastName: string;
   phone?: string;
@@ -78,6 +79,7 @@ export type UserPermissionRecord = {
 
 export type UserSavePayload = {
   roleId: number;
+  roleName?: string;
   firstName: string;
   lastName: string;
   phone: string;

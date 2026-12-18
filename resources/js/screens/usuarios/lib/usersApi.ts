@@ -36,6 +36,7 @@ export async function updateUserStatus(
     status: boolean;
     idApplication: number;
     roleId: number;
+    roleName?: string;
     firstName: string;
     lastName: string;
     phone: string;

@@ -48,6 +48,7 @@ class UsuariosApiTest extends TestCase
         return [
             'userId' => $id,
             'roleId' => 2,
+            'roleName' => 'Administrador',
             'firstName' => 'Juan',
             'lastName' => 'Perez',
             'phone' => '99999999',
@@ -85,7 +86,8 @@ class UsuariosApiTest extends TestCase
         $this->getJson('/api/usuarios')
             ->assertOk()
             ->assertJsonPath('data.0.userId', 10)
-            ->assertJsonPath('data.0.email', 'juan@example.com');
+            ->assertJsonPath('data.0.email', 'juan@example.com')
+            ->assertJsonPath('data.0.roleName', 'Administrador');
     }
 
     public function test_index_connection_error_hides_upstream_url(): void
@@ -107,6 +109,8 @@ class UsuariosApiTest extends TestCase
 
         Http::fake(function ($request) {
             if ($request->method() === 'POST' && str_contains($request->url(), '/User/Add')) {
+                $this->assertArrayHasKey('roleName', $request->data());
+
                 return Http::response([
                     'statusResult' => true,
                     'dataResult' => $this->sampleUser(55),
@@ -162,6 +166,8 @@ class UsuariosApiTest extends TestCase
 
         Http::fake(function ($request) {
             if ($request->method() === 'PUT' && str_contains($request->url(), '/User/Update')) {
+                $this->assertArrayHasKey('roleName', $request->data());
+
                 return Http::response([
                     'statusResult' => true,
                     'dataResult' => array_merge($this->sampleUser(10), ['status' => false]),
@@ -196,6 +202,8 @@ class UsuariosApiTest extends TestCase
             $url = $request->url();
 
             if ($request->method() === 'PUT' && str_contains($url, '/User/Update')) {
+                $this->assertArrayHasKey('roleName', $request->data());
+
                 return Http::response([
                     'statusResult' => true,
                     'dataResult' => $this->sampleUser(10),
@@ -317,5 +325,40 @@ class UsuariosApiTest extends TestCase
         ])
             ->assertStatus(500)
             ->assertJsonPath('message', 'El rol no pertenece a la aplicación.');
+    }
+
+    public function test_update_hides_aspnet_validation_details(): void
+    {
+        $this->login();
+
+        Http::fake(function ($request) {
+            if ($request->method() === 'PUT' && str_contains($request->url(), '/User/Update')) {
+                return Http::response([
+                    'errors' => ['RoleName' => ['The RoleName field is required.']],
+                    'title' => 'One or more validation errors occurred.',
+                    'status' => 400,
+                ], 400);
+            }
+
+            return Http::response(['statusResult' => false, 'messageResult' => 'unexpected '.$request->url()], 500);
+        });
+
+        $response = $this->putJson('/api/usuarios/10', [
+            'roleId' => 2,
+            'firstName' => 'Juan',
+            'lastName' => 'Perez',
+            'phone' => '999',
+            'email' => 'juan@example.com',
+            'buyerCode' => 'B1',
+            'supplierCode' => 'S1',
+            'status' => true,
+            'idApplication' => 1,
+            'companyIds' => [200],
+        ])
+            ->assertStatus(400)
+            ->assertJsonPath('message', 'Error en Auth API');
+
+        $this->assertStringNotContainsString('RoleName', (string) $response->json('message'));
+        $this->assertStringNotContainsString('validation errors', (string) $response->json('message'));
     }
 }

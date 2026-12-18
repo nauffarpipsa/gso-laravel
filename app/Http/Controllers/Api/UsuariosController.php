@@ -49,6 +49,7 @@ final class UsuariosController extends Controller
         $payload = [
             'userId' => 0,
             'roleId' => (int) $validated['roleId'],
+            'roleName' => (string) ($validated['roleName'] ?? ''),
             'firstName' => (string) $validated['firstName'],
             'lastName' => (string) $validated['lastName'],
             'phone' => (string) ($validated['phone'] ?? ''),
@@ -86,6 +87,7 @@ final class UsuariosController extends Controller
         $payload = [
             'userId' => $user,
             'roleId' => (int) $validated['roleId'],
+            'roleName' => (string) ($validated['roleName'] ?? ''),
             'firstName' => (string) $validated['firstName'],
             'lastName' => (string) $validated['lastName'],
             'phone' => (string) ($validated['phone'] ?? ''),
@@ -114,6 +116,7 @@ final class UsuariosController extends Controller
         $payload = [
             'userId' => $user,
             'roleId' => (int) $validated['roleId'],
+            'roleName' => (string) ($validated['roleName'] ?? ''),
             'firstName' => (string) $validated['firstName'],
             'lastName' => (string) $validated['lastName'],
             'phone' => (string) ($validated['phone'] ?? ''),

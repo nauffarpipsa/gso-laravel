@@ -20,6 +20,7 @@ final class UpdateUserStatusRequest extends FormRequest
             'status' => ['required', 'boolean'],
             'idApplication' => ['required', 'integer', 'min:1'],
             'roleId' => ['required', 'integer', 'min:0'],
+            'roleName' => ['nullable', 'string', 'max:150'],
             'firstName' => ['required', 'string', 'max:150'],
             'lastName' => ['required', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:50'],

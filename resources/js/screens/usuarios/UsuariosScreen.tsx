@@ -51,6 +51,11 @@ function NameCell(props: UserRow) {
   return <>{full || '—'}</>;
 }
 
+function RoleNameCell(props: UserRow) {
+  const name = (props.roleName ?? '').trim();
+  return <>{name || '—'}</>;
+}
+
 function StatusCell(props: UserRow) {
   if (props.status) {
     return <span className="badge badge-light-success px-4 py-2">Activo</span>;
@@ -131,6 +136,7 @@ export function UsuariosScreen() {
         status: !row.status,
         idApplication,
         roleId: Number(row.roleId) || 0,
+        roleName: row.roleName ?? '',
         firstName: row.firstName ?? '',
         lastName: row.lastName ?? '',
         phone: row.phone ?? '',
@@ -269,14 +275,19 @@ export function UsuariosScreen() {
                 >
                   <ColumnsDirective>
                     <ColumnDirective field="userId" headerText="ID" width="80" minWidth="60" textAlign="Center" isPrimaryKey />
-                    <ColumnDirective field="buyerCode" headerText="Id Comprador" width="110" minWidth="80" textAlign="Center" />
-                    <ColumnDirective field="supplierCode" headerText="Id Vendedor" width="110" minWidth="80" textAlign="Center" />
                     <ColumnDirective
                       field="firstName"
                       headerText="Nombre Completo"
                       width="220"
                       minWidth="120"
                       template={NameCell}
+                    />
+                    <ColumnDirective
+                      field="roleName"
+                      headerText="Rol"
+                      width="180"
+                      minWidth="100"
+                      template={RoleNameCell}
                     />
                     <ColumnDirective field="phone" headerText="Teléfono" width="140" minWidth="90" />
                     <ColumnDirective field="email" headerText="Email" width="200" minWidth="120" />

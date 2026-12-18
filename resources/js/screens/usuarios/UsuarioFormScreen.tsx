@@ -425,6 +425,7 @@ export function UsuarioFormScreen() {
     const permissionsPayload = buildUserPermissionPayload(permissions, withParents, countryCode);
     const payload: UserSavePayload = {
       roleId,
+      roleName: allRoles.find((r) => r.roleId === roleId)?.description ?? '',
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       phone: phone.trim(),

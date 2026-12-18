@@ -18,6 +18,7 @@ final class StoreUserRequest extends FormRequest
     {
         return [
             'roleId' => ['required', 'integer', 'min:1'],
+            'roleName' => ['nullable', 'string', 'max:150'],
             'firstName' => ['required', 'string', 'max:150'],
             'lastName' => ['required', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:50'],
