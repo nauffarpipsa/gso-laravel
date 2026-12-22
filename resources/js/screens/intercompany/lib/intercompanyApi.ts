@@ -36,6 +36,12 @@ async function send<T>(method: 'post' | 'put', url: string, body?: unknown, time
   return res.data;
 }
 
+/** Tasas por 1 USD que pide el BFF cuando PurchaseOrders responde que faltan. */
+export type TasasCambio = {
+  exchangeRate?: number;
+  usdExchangeRate?: number;
+};
+
 export type LineaConfirmacion = {
   id: number;
   quantityConfirmed: number;
@@ -89,8 +95,8 @@ export const intercompanyApi = {
   factura: (id: number, freight: number) =>
     send<SapResult>('post', `/intercompany/solicitudes/${id}/factura`, { freight }, SAP_TIMEOUT_MS),
   entregaSaliente: (id: number) => send<SapResult>('post', `/intercompany/solicitudes/${id}/entrega-saliente`, undefined, SAP_TIMEOUT_MS),
-  pedidoCompra: (id: number, currency: string, freightUsd: number | null) =>
-    send<SapResult>('post', `/intercompany/solicitudes/${id}/pedido-compra`, { currency, freightUsd }, SAP_TIMEOUT_MS),
+  pedidoCompra: (id: number, currency: string, freightUsd: number | null, rates: TasasCambio | null = null) =>
+    send<SapResult>('post', `/intercompany/solicitudes/${id}/pedido-compra`, { currency, freightUsd, ...rates }, SAP_TIMEOUT_MS),
   entregaEntrante: (id: number) => send<SapResult>('post', `/intercompany/solicitudes/${id}/entrega-entrante`, undefined, SAP_TIMEOUT_MS),
   facturaProveedor: (id: number, date: string, currency: string | null) =>
     send<SapResult>('post', `/intercompany/solicitudes/${id}/factura-proveedor`, { date, currency }, SAP_TIMEOUT_MS),

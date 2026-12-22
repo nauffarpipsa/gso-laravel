@@ -34,8 +34,10 @@ final class SolicitudSapController extends Controller
     {
         $input = $request->validated();
         $freightUsd = isset($input['freightUsd']) ? (float) $input['freightUsd'] : null;
+        $exchangeRate = isset($input['exchangeRate']) ? (float) $input['exchangeRate'] : null;
+        $usdExchangeRate = isset($input['usdExchangeRate']) ? (float) $input['usdExchangeRate'] : null;
 
-        return $this->result($action->execute($session, $solicitud, $input['currency'], $freightUsd));
+        return $this->result($action->execute($session, $solicitud, $input['currency'], $freightUsd, $exchangeRate, $usdExchangeRate));
     }
 
     public function entregaEntrante(int $solicitud, IntercompanySession $session, CreateEntregaEntranteAction $action): JsonResponse

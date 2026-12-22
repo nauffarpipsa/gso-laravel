@@ -25,7 +25,8 @@ return [
     'purchase_order_tax_overrides' => env('SOLICITUD_PURCHASE_ORDER_TAX_OVERRIDES', ''),
     'purchase_order_employee_id' => env('SOLICITUD_PURCHASE_ORDER_EMPLOYEE_ID', '1236'),
 
-    'skip_freight_head_sapcodes' => env('SOLICITUD_SKIP_FREIGHT_HEAD_SAPCODES', ''),
+    /* Sin flete solo para estos casos: "supplierCompanyId|headSapcode,...". */
+    'skip_freight_rules' => env('SOLICITUD_SKIP_FREIGHT_HEAD_SAPCODES', ''),
     /* Tope del flete de venta directa cuando la solicitud está en USD. */
     'max_freight_usd' => env('SOLICITUD_MAX_FREIGHT_USD', ''),
     'flete_stock_id' => env('SOLICITUD_FLETE_STOCK_ID', '999996'),

@@ -1,11 +1,16 @@
 export type Vista = 'recibidas' | 'enviadas';
 
+export type SkipFreightRule = {
+  supplierCompanyId: string;
+  headSapcode: string;
+};
+
 export type IntercompanyConfig = {
   currencies: string[];
   defaultCurrency: string;
   defaultHeadSapcode: string;
   fechaRangoDias: number;
-  skipFreightHeadSapcodes: string[];
+  skipFreightRules: SkipFreightRule[];
   maxFreightUsd: number;
   reservasEnabled: boolean;
   salesOrgIds: string[];

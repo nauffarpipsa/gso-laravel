@@ -69,6 +69,31 @@ class SolicitudConfigTest extends TestCase
         $this->assertSame('1', $config->purchaseOrderTaxCode('3100000', '1000000'));
     }
 
+    public function test_skip_freight_matches_customer_supplier_and_warehouse(): void
+    {
+        config(['solicitud.skip_freight_rules' => '3100000|3031000']);
+        $config = new SolicitudConfig;
+        $header = ['customerCompanyId' => 3000000, 'supplierCompanyId' => 3100000, 'headSapcode' => '"3031000"'];
+
+        $this->assertTrue($config->skipsFreight($header));
+        $this->assertTrue($config->skipsFreight([...$header, 'customerCompanyId' => 3200000]));
+        $this->assertFalse($config->skipsFreight([...$header, 'supplierCompanyId' => 3000000]));
+        $this->assertFalse($config->skipsFreight([...$header, 'headSapcode' => '3031001']));
+        $this->assertSame(
+            [['supplierCompanyId' => '3100000', 'headSapcode' => '3031000']],
+            $config->forClient()['skipFreightRules'],
+        );
+    }
+
+    public function test_skip_freight_rejects_rule_without_supplier(): void
+    {
+        config(['solicitud.skip_freight_rules' => '3031000']);
+
+        $this->expectException(SolicitudException::class);
+
+        (new SolicitudConfig)->skipFreightRules();
+    }
+
     public function test_cross_company_po_pair_is_only_3100000_and_3000000(): void
     {
         $config = new SolicitudConfig;

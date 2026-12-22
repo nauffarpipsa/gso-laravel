@@ -112,11 +112,41 @@ final class SolicitudConfig
     }
 
     /**
-     * @return list<string>
+     * El mismo almacén destino puede llevar flete o no según qué compañía proveedora despacha.
+     *
+     * @return list<array{supplierCompanyId: string, headSapcode: string}>
      */
-    public function skipFreightHeadSapcodes(): array
+    public function skipFreightRules(): array
     {
-        return self::csv((string) config('solicitud.skip_freight_head_sapcodes'));
+        $rules = [];
+        foreach (self::csv((string) config('solicitud.skip_freight_rules')) as $chunk) {
+            $parts = array_map('trim', explode('|', $chunk));
+            if (count($parts) !== 2 || in_array('', $parts, true)) {
+                throw new SolicitudException(
+                    "SOLICITUD_SKIP_FREIGHT_HEAD_SAPCODES: '{$chunk}' debe ser supplierCompanyId|headSapcode",
+                    500,
+                );
+            }
+            $rules[] = ['supplierCompanyId' => $parts[0], 'headSapcode' => $parts[1]];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, mixed>  $header
+     */
+    public function skipsFreight(array $header): bool
+    {
+        $supplier = SolicitudMapper::text($header['supplierCompanyId'] ?? '');
+        $head = SolicitudMapper::scalar($header['headSapcode'] ?? null) ?? '';
+        foreach ($this->skipFreightRules() as $rule) {
+            if ($rule === ['supplierCompanyId' => $supplier, 'headSapcode' => $head]) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function maxFreightUsd(): float
@@ -198,7 +228,7 @@ final class SolicitudConfig
             'defaultCurrency' => $this->defaultCurrency(),
             'defaultHeadSapcode' => $this->defaultHeadSapcode(),
             'fechaRangoDias' => $this->fechaRangoDias(),
-            'skipFreightHeadSapcodes' => $this->skipFreightHeadSapcodes(),
+            'skipFreightRules' => $this->skipFreightRules(),
             'maxFreightUsd' => $this->maxFreightUsd(),
             'reservasEnabled' => $this->reservasEnabled(),
             'salesOrgIds' => $this->salesOrgLabels(),

@@ -17,6 +17,8 @@ type SapActionModalProps = {
   solicitud: Solicitud;
   config: IntercompanyConfig;
   busy?: boolean;
+  /** PurchaseOrders pidió las tasas de cambio; se muestran los campos y se reenvía. */
+  pideTasas?: boolean;
   onConfirm: (run: () => Promise<SapResult>) => void;
   onClose: () => void;
 };
@@ -33,13 +35,28 @@ function usesCompanyCurrency(kind: SapKind): boolean {
   return kind === 'pedidoCompra' || kind === 'facturaProveedor';
 }
 
-export function SapActionModal({ kind, solicitud, config, busy = false, onConfirm, onClose }: SapActionModalProps) {
-  const sinFlete = solicitud.headSapcode !== null && config.skipFreightHeadSapcodes.includes(solicitud.headSapcode);
+export function SapActionModal({
+  kind,
+  solicitud,
+  config,
+  busy = false,
+  pideTasas = false,
+  onConfirm,
+  onClose,
+}: SapActionModalProps) {
+  const sinFlete =
+    solicitud.headSapcode !== null &&
+    config.skipFreightRules.some(
+      (rule) =>
+        rule.headSapcode === solicitud.headSapcode && rule.supplierCompanyId === String(solicitud.supplierCompanyId),
+    );
   const [freight, setFreight] = useState(0);
   const [currency, setCurrency] = useState('');
   const [monedas, setMonedas] = useState<CompanyCurrency[]>([]);
   const [monedasError, setMonedasError] = useState<string | null>(null);
   const [freightUsd, setFreightUsd] = useState(sinFlete ? 0 : solicitud.freightUsd);
+  const [tasaOrden, setTasaOrden] = useState(0);
+  const [tasaSolicitud, setTasaSolicitud] = useState(0);
   const [date, setDate] = useState(todayIso());
 
   useEffect(() => {
@@ -69,12 +86,18 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
     };
   }, [kind, solicitud.currency]);
 
-  const needsFreightUsd = kind === 'pedidoCompra' && currency === 'USD' && !sinFlete;
+  /** Cliente GT con otra moneda: PurchaseOrders convierte importes y flete; el flete USD no aplica. */
+  const convierteApi = kind === 'pedidoCompra' && solicitud.customerCountryCode === 'GT' && currency !== '' && currency !== solicitud.currency;
+  const pideTasaOrden = convierteApi && pideTasas && currency !== 'USD';
+  const pideTasaSolicitud = convierteApi && pideTasas && solicitud.currency !== 'USD';
+  const needsFreightUsd = kind === 'pedidoCompra' && currency === 'USD' && !sinFlete && !convierteApi;
   const fleteUsdExcedido = kind === 'factura' && !sinFlete && solicitud.currency === 'USD' && freight > config.maxFreightUsd;
   const invalid =
     (kind === 'factura' && !(freight >= 0)) ||
     fleteUsdExcedido ||
     (needsFreightUsd && !(freightUsd >= 0)) ||
+    (pideTasaOrden && !(tasaOrden > 0)) ||
+    (pideTasaSolicitud && !(tasaSolicitud > 0)) ||
     (kind === 'facturaProveedor' && date === '') ||
     (usesCompanyCurrency(kind) && (currency === '' || monedasError !== null));
 
@@ -84,7 +107,17 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
       factura: () => intercompanyApi.factura(id, sinFlete ? 0 : freight),
       entregaSaliente: () => intercompanyApi.entregaSaliente(id),
       pedidoCompra: () =>
-        intercompanyApi.pedidoCompra(id, currency, currency === 'USD' ? freightUsd : null),
+        intercompanyApi.pedidoCompra(
+          id,
+          currency,
+          currency === 'USD' && !convierteApi ? freightUsd : null,
+          convierteApi && pideTasas
+            ? {
+                ...(pideTasaOrden ? { exchangeRate: tasaOrden } : {}),
+                ...(pideTasaSolicitud ? { usdExchangeRate: tasaSolicitud } : {}),
+              }
+            : null,
+        ),
       entregaEntrante: () => intercompanyApi.entregaEntrante(id),
       facturaProveedor: () => intercompanyApi.facturaProveedor(id, date, currency),
     };
@@ -108,7 +141,10 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
     >
       {kind === 'factura' ? (
         sinFlete ? (
-          <p className="mb-0">El almacén destino ({solicitud.headSapcode}) no lleva flete. Se creará la factura con flete 0.</p>
+          <p className="mb-0">
+            El almacén destino ({solicitud.headSapcode}) no lleva flete cuando despacha {solicitud.supplierName}. Se
+            creará la factura con flete 0.
+          </p>
         ) : (
           <div>
             <label htmlFor="sap-freight" className="form-label fw-semibold required">Flete ({solicitud.currency})</label>
@@ -136,10 +172,39 @@ export function SapActionModal({ kind, solicitud, config, busy = false, onConfir
             onChange={setCurrency}
             hint="Elija la moneda en la que se enviará el pedido de compra a SAP."
           />
-          {currency === 'USD' && !sinFlete ? (
+          {currency === 'USD' && !sinFlete && !convierteApi ? (
             <div>
               <label htmlFor="sap-freight-usd" className="form-label fw-semibold required">Flete (USD)</label>
               <DecimalInput id="sap-freight-usd" value={freightUsd} onChange={setFreightUsd} disabled={busy} />
+            </div>
+          ) : null}
+          {convierteApi ? (
+            <div className="form-text">
+              La solicitud está en {solicitud.currency} y el pedido quedará en {currency}: SAP convierte los importes y el
+              flete con las tasas de cambio.
+            </div>
+          ) : null}
+          {pideTasaSolicitud || pideTasaOrden ? (
+            <div className="d-flex flex-column gap-4">
+              <div className="alert alert-warning py-3 mb-0" role="alert">
+                No hay tasa de cambio del día. Ingrese cuántas unidades de cada moneda equivalen a 1 USD.
+              </div>
+              {pideTasaSolicitud ? (
+                <div>
+                  <label htmlFor="sap-tasa-solicitud" className="form-label fw-semibold required">
+                    Tasa {solicitud.currency} por 1 USD (moneda de la solicitud)
+                  </label>
+                  <DecimalInput id="sap-tasa-solicitud" value={tasaSolicitud} onChange={setTasaSolicitud} decimals={6} disabled={busy} />
+                </div>
+              ) : null}
+              {pideTasaOrden ? (
+                <div>
+                  <label htmlFor="sap-tasa-orden" className="form-label fw-semibold required">
+                    Tasa {currency} por 1 USD (moneda del pedido)
+                  </label>
+                  <DecimalInput id="sap-tasa-orden" value={tasaOrden} onChange={setTasaOrden} decimals={6} disabled={busy} />
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

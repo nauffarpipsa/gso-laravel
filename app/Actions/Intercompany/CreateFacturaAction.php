@@ -48,9 +48,9 @@ final class CreateFacturaAction
         if (SapDocument::isInconsistent($header)) {
             throw new SolicitudException('La solicitud está marcada como inconsistente tras un intento previo de venta directa. No se puede reenviar; revise en SAP o con soporte.');
         }
-        $headSapcode = SolicitudMapper::scalar($header['headSapcode'] ?? null) ?? '';
-        if ($freight > 0 && in_array($headSapcode, $this->config->skipFreightHeadSapcodes(), true)) {
-            throw new SolicitudException("El almacén destino {$headSapcode} no lleva flete en la factura");
+        if ($freight > 0 && $this->config->skipsFreight($header)) {
+            $headSapcode = SolicitudMapper::scalar($header['headSapcode'] ?? null) ?? '';
+            throw new SolicitudException("El almacén destino {$headSapcode} no lleva flete en la factura de esta compañía proveedora");
         }
         if (SapDocument::currency($header) === 'USD' && $freight > $this->config->maxFreightUsd()) {
             throw new SolicitudException(self::FREIGHT_USD_TOO_HIGH);

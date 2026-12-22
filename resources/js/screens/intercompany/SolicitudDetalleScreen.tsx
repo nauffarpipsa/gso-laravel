@@ -77,6 +77,7 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
   const [invSapcode, setInvSapcode] = useState('');
   const [lotesDe, setLotesDe] = useState<Linea | null>(null);
   const [sapKind, setSapKind] = useState<SapKind | null>(null);
+  const [pideTasas, setPideTasas] = useState(false);
   const [pregunta, setPregunta] = useState<'confirmar' | 'rechazar' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -194,14 +195,19 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
       next = { tone: result.warning === true ? 'warning' : 'success', text: result.message };
     } catch (err) {
       const reasignable = apiErrorFlag(err, 'allowReassignLots');
+      const faltanTasas = apiErrorFlag(err, 'needsExchangeRates');
+      if (faltanTasas) {
+        setPideTasas(true);
+      }
       next = {
-        tone: reasignable ? 'warning' : 'danger',
+        tone: reasignable || faltanTasas ? 'warning' : 'danger',
         text:
           apiErrorMessage(err, 'La operación no se completó') +
-          (reasignable ? ' Puede reasignar lotes o volver a crear la factura.' : ''),
+          (reasignable ? ' Puede reasignar lotes o volver a crear la factura.' : '') +
+          (faltanTasas ? ' Ingrese las tasas en el formulario y vuelva a ejecutar.' : ''),
         allowReassign: reasignable,
       };
-      if (!reasignable) {
+      if (!reasignable && !faltanTasas) {
         setSapKind(null);
       }
       await reload();
@@ -353,7 +359,14 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
               <SolicitudResumen solicitud={s} lineas={lineas} />
 
               {workflow === 'CONFIRMED' && config !== null ? (
-                <SapActionBar solicitud={s} busy={busy !== null} onRequest={setSapKind} />
+                <SapActionBar
+                  solicitud={s}
+                  busy={busy !== null}
+                  onRequest={(kind) => {
+                    setPideTasas(false);
+                    setSapKind(kind);
+                  }}
+                />
               ) : null}
 
               <div className="card">
@@ -482,10 +495,17 @@ export function SolicitudDetalleScreen({ id: solicitudId, autoOpenPdf = false, o
           solicitud={s}
           config={config}
           busy={busy !== null}
-          onClose={() => setSapKind(null)}
+          pideTasas={pideTasas}
+          onClose={() => {
+            setSapKind(null);
+            setPideTasas(false);
+          }}
           onConfirm={(action) => {
             const kind = sapKind;
-            void run(BUSY_TITLE[kind], action, () => setSapKind(null));
+            void run(BUSY_TITLE[kind], action, () => {
+              setSapKind(null);
+              setPideTasas(false);
+            });
           }}
         />
       ) : null}

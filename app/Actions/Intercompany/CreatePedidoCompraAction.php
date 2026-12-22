@@ -22,6 +22,7 @@ use DateTimeZone;
  * envían `price` en la moneda elegida (conversiones pendientes). En USD el flete
  * lo indica el usuario (freightUsd). Con flete: listUnitPriceAmount = total de
  * línea y baseQuantity = cantidad.
+ * Cliente GT con moneda distinta: el API convierte; ver apiConverts().
  */
 final class CreatePedidoCompraAction
 {
@@ -37,8 +38,14 @@ final class CreatePedidoCompraAction
     /**
      * @return array{header: array<string, mixed>, message: string}
      */
-    public function execute(IntercompanySession $session, int $id, string $currency, ?float $freightUsd): array
-    {
+    public function execute(
+        IntercompanySession $session,
+        int $id,
+        string $currency,
+        ?float $freightUsd,
+        ?float $exchangeRate = null,
+        ?float $usdExchangeRate = null,
+    ): array {
         $header = $this->solicitudes->confirmedHeader($id, $session);
         self::assertCanCreate($header);
 
@@ -46,22 +53,35 @@ final class CreatePedidoCompraAction
             ?: throw new SolicitudException('La solicitud no tiene moneda (currency) configurada');
         $currency = SolicitudMapper::currency($currency);
         $this->companies->assertCurrency($session->companyCode, $currency, $session);
+        $apiConverts = self::apiConverts($header, $currency, $requestCurrency);
         $cross = $this->config->isCrossCompanyPoPair(
             SolicitudMapper::text($header['customerCompanyId'] ?? ''),
             SolicitudMapper::text($header['supplierCompanyId'] ?? ''),
         );
-        [$orderCurrency, $freight, $pricing] = $this->pricing($header, $currency, $freightUsd, $requestCurrency, $cross);
+        [$orderCurrency, $freight, $pricing] = $apiConverts
+            ? [$currency, SolicitudMapper::number($header['freight'] ?? 0), ['mode' => 'price', 'rate' => 0.0]]
+            : $this->pricing($header, $currency, $freightUsd, $requestCurrency, $cross);
 
         $payload = $this->payload($header, $this->solicitudes->details($id), $id, $orderCurrency, $freight, $pricing, $session->userName);
+        if ($apiConverts) {
+            $payload += self::rates($currency, $requestCurrency, $exchangeRate, $usdExchangeRate);
+        }
         $response = $this->sap->purchaseOrder($payload);
         if (! $response->ok()) {
+            if ($apiConverts && $response->statusCode() === 422) {
+                throw new SolicitudException($response->message('Se tiene que ingresar las tasas de cambio'), 422, [
+                    'needsExchangeRates' => true,
+                    'requestCurrency' => $requestCurrency,
+                    'orderCurrency' => $currency,
+                ]);
+            }
             throw SolicitudException::upstream('Error en SAP (PurchaseOrders): '.$response->message());
         }
 
         $ocId = SapDocument::documentId($response, ['purchaseOrderId', 'ocId'])
             ?? throw SolicitudException::upstream('SAP no devolvió purchaseOrderId para registrar el ocId');
         $update = ['hasOc' => true, 'ocId' => $ocId];
-        if ($currency === 'USD') {
+        if ($currency === 'USD' && ! $apiConverts) {
             $update['freightUsd'] = $freight;
         }
 
@@ -69,6 +89,36 @@ final class CreatePedidoCompraAction
             'header' => $this->solicitudes->updateAfterSap($id, $update, $session),
             'message' => $response->message('Pedido de compra creado correctamente en SAP'),
         ];
+    }
+
+    /**
+     * PurchaseOrders convierte importes y flete cuando el cliente es de Guatemala y la moneda
+     * de la orden difiere de la solicitud; en ese caso el BFF envía precios en la moneda de la solicitud.
+     *
+     * @param  array<string, mixed>  $header
+     */
+    private static function apiConverts(array $header, string $currency, string $requestCurrency): bool
+    {
+        return strtoupper(SolicitudMapper::scalar($header['customerCountryCode'] ?? null) ?? '') === 'GT'
+            && $currency !== $requestCurrency;
+    }
+
+    /**
+     * Tasas por 1 USD; solo se envían las capturadas. Si falta alguna y no hay tasa del día, el API responde 422.
+     *
+     * @return array<string, float>
+     */
+    private static function rates(string $currency, string $requestCurrency, ?float $exchangeRate, ?float $usdExchangeRate): array
+    {
+        $rates = [];
+        if ($currency !== 'USD' && $exchangeRate !== null) {
+            $rates['exchangeRate'] = $exchangeRate;
+        }
+        if ($requestCurrency !== 'USD' && $usdExchangeRate !== null) {
+            $rates['usdExchangeRate'] = $usdExchangeRate;
+        }
+
+        return $rates;
     }
 
     /**

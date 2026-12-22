@@ -811,7 +811,7 @@ class IntercompanySolicitudTest extends TestCase
         $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
         $header = self::header([
             'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
-            'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
+            'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'SV',
             'customerCompanyId' => (int) self::CROSS_CUSTOMER,
         ]);
         Http::fake([
@@ -865,7 +865,7 @@ class IntercompanySolicitudTest extends TestCase
         $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
         $header = self::header([
             'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
-            'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
+            'exchangeRate' => 25, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'SV',
         ]);
         Http::fake([
             '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
@@ -884,6 +884,65 @@ class IntercompanySolicitudTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'intercompany/PurchaseOrders')
             && $request['currencyCode'] === 'USD'
             && $request['items'][0]['netAmount'] == 2);
+    }
+
+    public function test_pedido_compra_gt_sends_request_prices_for_api_conversion(): void
+    {
+        $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
+        $header = self::header([
+            'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
+            'freight' => 100, 'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'GT',
+        ]);
+        $companies = self::companies();
+        $companies[0]['listCurrencies'] = self::listCurrencies(['HNL', 'USD', 'GTQ']);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope($companies), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
+                ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'price' => 50, 'lineNumberSap' => 10],
+            ]), 200),
+            '*/intercompany/PurchaseOrders' => Http::response(self::envelope(['purchaseOrderId' => 'PO-1']), 200),
+            '*/intercompany/RequestHeader/Update/10' => Http::response(self::envelope([...$header, 'hasOc' => true, 'ocId' => 'PO-1']), 200),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', [
+            'currency' => 'GTQ', 'exchangeRate' => 7.65, 'usdExchangeRate' => 26.88,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.ocId', 'PO-1');
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'intercompany/PurchaseOrders')
+            && $request['currencyCode'] === 'GTQ'
+            && $request['items'][0]['netAmount'] == 50
+            && $request['headerPriceCalculation']['decimalValue'] == 100
+            && $request['exchangeRate'] == 7.65
+            && $request['usdExchangeRate'] == 26.88);
+    }
+
+    public function test_pedido_compra_gt_missing_rates_asks_for_exchange_rates(): void
+    {
+        $this->login([SolicitudPermission::CREAR_PEDIDO_COMPRA]);
+        $header = self::header([
+            'confirmed' => true, 'hasOv' => true, 'ovId' => 'OV-9', 'purchaseOrderPossible' => true,
+            'unitBuy' => 'UB-1', 'headSapcode' => 'H-1', 'customerCountryCode' => 'gt',
+        ]);
+        Http::fake([
+            '*/intercompany/Company/Get*' => Http::response(self::envelope(self::companies()), 200),
+            '*/intercompany/RequestHeader/GetById/10' => Http::response(self::envelope($header), 200),
+            '*/intercompany/RequestDetail/GetById/10' => Http::response(self::envelope([
+                ['id' => 501, 'itemCode' => 'P-1', 'itemCodeHomolocated' => 'B-1', 'quantityConfirmed' => 2, 'price' => 50, 'lineNumberSap' => 10],
+            ]), 200),
+            '*/intercompany/PurchaseOrders' => Http::response([
+                'statusCode' => 422, 'statusResult' => false, 'messageResult' => 'Se tiene que ingresar las tasas de cambio',
+            ], 422),
+        ]);
+
+        $this->postJson('/api/intercompany/solicitudes/10/pedido-compra', ['currency' => 'USD'])
+            ->assertStatus(422)
+            ->assertJsonPath('needsExchangeRates', true)
+            ->assertJsonPath('requestCurrency', 'HNL')
+            ->assertJsonPath('orderCurrency', 'USD')
+            ->assertJsonPath('message', 'Se tiene que ingresar las tasas de cambio');
     }
 
     public function test_factura_proveedor_rejects_currency_not_in_company_list(): void
